@@ -28,12 +28,12 @@
         <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl p-5 space-y-3 text-center">
             <p class="text-3xl">🔒</p>
             <h2 class="text-base font-extrabold">Sandi Owner</h2>
-            <p class="text-xs text-slate-500">Masukkan sandi untuk menyetujui job ini</p>
+            <p class="text-xs text-slate-500">Masukkan sandi owner untuk melanjutkan</p>
             <input id="pw-input" type="password" autocomplete="off" placeholder="Sandi" class="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-center text-lg font-bold focus:outline-none focus:border-blue-500">
             <p id="pw-err" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">Sandi salah.</p>
             <div class="grid grid-cols-2 gap-2">
                 <button type="button" onclick="closePw()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs border border-slate-200 transition">Batal</button>
-                <button type="button" onclick="submitPw()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs transition">ACC</button>
+                <button type="button" onclick="submitPw()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs transition">Lanjut</button>
             </div>
         </div>
     </div>
@@ -53,7 +53,7 @@
         };
 
         // 2) >>>>>> UBAH SANDI ACC DI SINI <<<<<<
-        const ACC_PASSWORD = 'ganti-sandi-ini';
+        const ACC_PASSWORD = 'riuriu';
         // ==============================================
 
         const $ = (id) => document.getElementById(id);
@@ -167,6 +167,30 @@
                 .then(() => toast('Job ditandai selesai'))
                 .catch(e => toast('Gagal: ' + e.message));
         }
+        function updateJob(code, fields, msg) {
+            if (useLocal) {
+                try { lsUpdate(code, o => Object.assign(o, fields)); toast(msg); }
+                catch (e) { toast('Gagal: ' + e.message); }
+                return;
+            }
+            db.collection('orders').doc(code).update(fields)
+                .then(() => toast(msg))
+                .catch(e => toast('Gagal: ' + e.message));
+        }
+        function trashJob(code) { updateJob(code, { status: 'sampah', trashedAt: new Date().toISOString() }, 'Job dipindah ke Tong Sampah'); }
+        function restoreJob(code) { updateJob(code, { status: 'baru', workers: [] }, 'Job dikembalikan ke Job Pending'); }
+        function deleteJob(code) {
+            if (useLocal) {
+                lsSave(lsLoad().filter(x => x.code !== code));
+                lsRefresh();
+                toast('Job dihapus permanen');
+                return;
+            }
+            db.collection('orders').doc(code).delete()
+                .then(() => toast('Job dihapus permanen'))
+                .catch(e => toast('Gagal: ' + e.message));
+        }
+
         function takeJob(code, nama, jumlah) {
             if (useLocal) {
                 return new Promise((res, rej) => {
@@ -253,23 +277,46 @@
             if (wb) c.appendChild(wb);
 
             if (mode === 'pending') {
-                const b = el('button', 'w-full py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md transition', 'ACC Job');
+                const acts = el('div', 'grid grid-cols-3 gap-2');
+                const b = el('button', 'col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md transition', 'ACC Job');
                 b.type = 'button';
                 b.onclick = () => askPw(() => approve(o.code));
-                c.appendChild(b);
+                const t = el('button', 'py-3 rounded-2xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-extrabold text-sm transition', '🗑️ Buang');
+                t.type = 'button';
+                t.onclick = () => askPw(() => trashJob(o.code));
+                acts.appendChild(b);
+                acts.appendChild(t);
+                c.appendChild(acts);
             } else if (mode === 'kosong') {
                 c.classList.add('cursor-pointer', 'hover:border-blue-300');
                 c.onclick = () => { location.hash = 'ambil/' + o.code; };
                 c.appendChild(el('p', 'text-center text-xs font-extrabold text-blue-600', 'Tekan untuk ambil job →'));
+            } else if (mode === 'sampah') {
+                const acts = el('div', 'grid grid-cols-2 gap-2');
+                const b = el('button', 'py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition', 'Kembalikan ke Pending');
+                b.type = 'button';
+                b.onclick = () => askPw(() => restoreJob(o.code));
+                const d = el('button', 'py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition', 'Hapus Permanen');
+                d.type = 'button';
+                d.onclick = () => askPw(() => deleteJob(o.code));
+                acts.appendChild(b);
+                acts.appendChild(d);
+                c.appendChild(acts);
             } else {
                 const a = el('a', 'block py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center transition', 'Chat Pelanggan');
                 a.href = waLink(o.wa); a.target = '_blank'; a.rel = 'noopener';
                 c.appendChild(a);
                 if (mode === 'proses') {
-                    const b = el('button', 'w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition', 'Tandai Selesai');
+                    const acts = el('div', 'grid grid-cols-3 gap-2');
+                    const b = el('button', 'col-span-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition', 'Tandai Selesai');
                     b.type = 'button';
                     b.onclick = () => finish(o.code);
-                    c.appendChild(b);
+                    const t = el('button', 'py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 text-xs font-bold transition', '🗑️ Buang');
+                    t.type = 'button';
+                    t.onclick = () => askPw(() => trashJob(o.code));
+                    acts.appendChild(b);
+                    acts.appendChild(t);
+                    c.appendChild(acts);
                 }
             }
             return c;
@@ -290,6 +337,7 @@
             { id: 'kosong', icon: '📋', title: 'Job Kosong', desc: 'Sudah disetujui, siap diambil worker', status: 'kosong' },
             { id: 'proses', icon: '⚙️', title: 'Job Proses', desc: 'Sedang dikerjakan worker', status: 'proses' },
             { id: 'selesai', icon: '✅', title: 'Job Selesai', desc: 'Job yang sudah beres', status: 'selesai' },
+            { id: 'sampah', icon: '🗑️', title: 'Tong Sampah', desc: 'Job yang tidak dikerjakan', status: 'sampah' },
             { id: 'gaji', icon: '🧮', title: 'Kalkulator Gaji', desc: 'Hitung gaji worker', status: null }
         ];
 
