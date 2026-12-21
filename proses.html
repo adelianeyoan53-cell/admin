@@ -5,13 +5,150 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Job Proses - Trafalgar Store</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }</style>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f4f7ff 0%, #ffffff 50%, #eef2ff 100%);
+            min-height: 100vh;
+        }
+    </style>
 </head>
 <body class="text-slate-800 antialiased">
     <script src="core.js"></script>
-    <script>pageList('proses')</script>
+    <script>
+        function renderProsesPage() {
+            shell();
+            const m = MENU.find(x => x.id === 'proses');
+
+            function toggleWorkerDone(code, workerIndex, checked) {
+                const ref = db.collection('orders').doc(code);
+                ref.get().then(snap => {
+                    if (!snap.exists) return;
+                    const o = snap.data();
+                    const ws = (o.workers || []).map(w => Object.assign({}, w));
+                    if (!ws[workerIndex]) return;
+
+                    ws[workerIndex].done = checked;
+                    if (checked) {
+                        ws[workerIndex].doneAt = new Date().toISOString();
+                    } else {
+                        delete ws[workerIndex].doneAt;
+                    }
+
+                    const allDone = ws.length > 0 && ws.every(w => Boolean(w.done));
+                    const updateData = { workers: ws };
+
+                    if (allDone) {
+                        updateData.status = 'selesai';
+                        updateData.doneAt = new Date().toISOString();
+                    }
+
+                    return ref.update(updateData).then(() => {
+                        if (allDone) {
+                            toast('Semua worker selesai! Job otomatis dipindah ke Job Selesai.');
+                        } else {
+                            toast(checked ? 'Status worker ditandai selesai' : 'Centang dibatalkan');
+                        }
+                    });
+                }).catch(err => {
+                    console.error(err);
+                    toast('Gagal memperbarui status: ' + err.message);
+                });
+            }
+
+            function renderProsesCard(o) {
+                const c = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+                const head = el('div', 'flex items-start justify-between gap-2 pb-3 border-b border-slate-100');
+                const l = el('div', 'min-w-0');
+                l.appendChild(el('p', 'text-base font-extrabold tracking-wider text-blue-600', o.code));
+                l.appendChild(el('p', 'text-[11px] text-slate-400 mt-0.5', new Date(o.createdAt).toLocaleString('id-ID')));
+                head.appendChild(l);
+                head.appendChild(el('span', 'flex-shrink-0 px-3 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 border border-blue-200', sisaLabel(o)));
+                c.appendChild(head);
+
+                c.appendChild(detailBox(o));
+
+                // Box Worker dengan Checkbox Centang Selesai
+                const ws = o.workers || [];
+                const doneCount = ws.filter(w => Boolean(w.done)).length;
+                const wb = el('div', 'p-4 rounded-xl bg-blue-50/70 border border-blue-100 space-y-2.5');
+                const wbHead = el('div', 'flex items-center justify-between gap-2');
+                wbHead.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-blue-700', 'Worker yang mengambil (centang jika selesai)'));
+                wbHead.appendChild(el('span', 'text-[11px] font-bold px-2.5 py-0.5 rounded-full ' + (doneCount === ws.length && ws.length > 0 ? 'bg-emerald-100 text-emerald-700' : 'bg-white text-blue-700 border border-blue-200'), `${doneCount}/${ws.length} selesai`));
+                wb.appendChild(wbHead);
+
+                if (!ws.length) {
+                    wb.appendChild(el('p', 'text-xs text-slate-500', 'Belum ada data worker.'));
+                } else {
+                    ws.forEach((w, idx) => {
+                        const isDone = Boolean(w.done);
+                        const item = el('label', 'flex items-center justify-between gap-3 p-3 rounded-xl border cursor-pointer transition ' + (isDone ? 'bg-emerald-50 border-emerald-200' : 'bg-white border-blue-100 hover:border-blue-300'));
+
+                        const left = el('div', 'flex items-center gap-3 min-w-0');
+                        const cb = document.createElement('input');
+                        cb.type = 'checkbox';
+                        cb.checked = isDone;
+                        cb.className = 'w-5 h-5 rounded-md accent-emerald-600 cursor-pointer flex-shrink-0';
+                        cb.onchange = () => toggleWorkerDone(o.code, idx, cb.checked);
+                        left.appendChild(cb);
+
+                        const nameWrap = el('div', 'min-w-0');
+                        nameWrap.appendChild(el('p', 'text-xs sm:text-sm font-bold truncate ' + (isDone ? 'text-emerald-800 line-through' : 'text-slate-800'), w.nama));
+                        if (isDone) {
+                            nameWrap.appendChild(el('p', 'text-[10px] font-semibold text-emerald-600', 'Telah selesai'));
+                        }
+                        left.appendChild(nameWrap);
+
+                        const rightText = w.hari
+                            ? ('Hari ' + w.hari.join(', '))
+                            : ((w.jumlah || 0) + ' pcs');
+                        item.appendChild(left);
+                        item.appendChild(el('span', 'text-xs font-semibold flex-shrink-0 ' + (isDone ? 'text-emerald-700' : 'text-slate-700'), rightText));
+                        wb.appendChild(item);
+                    });
+                }
+                c.appendChild(wb);
+
+                // Tombol Chat Pelanggan & Buang
+                const wLink = el('a', 'block py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center shadow-sm transition', 'Chat Pelanggan (WhatsApp)');
+                wLink.href = waLink(o.wa);
+                wLink.target = '_blank';
+                wLink.rel = 'noopener';
+                c.appendChild(wLink);
+
+                const actions = el('div', 'grid grid-cols-3 gap-2.5');
+                actions.appendChild(btn('col-span-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition', 'Tandai Selesai', () => finish(o.code)));
+                actions.appendChild(btn('py-2.5 rounded-xl text-xs ' + REDBTN, 'Buang', () => askPw(() => trashJob(o.code))));
+                c.appendChild(actions);
+
+                return c;
+            }
+
+            onChange = () => {
+                const app = $('app');
+                app.innerHTML = '';
+                banner(app);
+                app.appendChild(pageHead(m.title, m.desc));
+                if (!loaded) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Memuat pesanan...'));
+                    return;
+                }
+                const list = by(m.status);
+                if (!list.length) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Belum ada job di sini.'));
+                    return;
+                }
+                list.forEach(o => app.appendChild(renderProsesCard(o)));
+            };
+
+            onChange();
+        }
+
+        renderProsesPage();
+    </script>
 </body>
 </html>
