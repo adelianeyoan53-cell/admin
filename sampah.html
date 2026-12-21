@@ -46,7 +46,7 @@
                 return { expired: false, label: `Terhapus dalam ${Math.max(1, mins)} mnt` };
             }
 
-            // Hapus permanen otomatis tanpa toast berulang jika sudah lewat 7 hari
+            // Hapus permanen otomatis jika sudah lewat 7 hari
             function autoDeleteExpired(list) {
                 list.forEach(o => {
                     const info = getRemainingTime(o);
