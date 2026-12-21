@@ -137,7 +137,23 @@
                 const trashBtn = btn(
                     'flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-xs ' + REDBTN,
                     '',
-                    () => askPw(() => trashJob(o.code))
+                    () => askPw(() => {
+                        trashBtn.disabled = true;
+                        trashBtn.textContent = 'Memindahkan...';
+                        db.collection('orders').doc(o.code).update({
+                            status: 'sampah',
+                            trashedAt: new Date().toISOString()
+                        }).then(() => {
+                            toast('Job ' + o.code + ' dipindah ke Tong Sampah');
+                            c.remove();
+                            onChange();
+                        }).catch(err => {
+                            trashBtn.disabled = false;
+                            trashBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i><span>Hapus ke Tong Sampah</span>';
+                            console.error(err);
+                            toast('Gagal hapus: ' + err.message);
+                        });
+                    })
                 );
                 trashBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i><span>Hapus ke Tong Sampah</span>';
                 c.appendChild(trashBtn);
