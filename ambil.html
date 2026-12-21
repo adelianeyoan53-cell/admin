@@ -84,9 +84,38 @@
                 nama.type = 'text';
                 nama.placeholder = 'Nama kamu';
                 nama.oninput = () => err.classList.add('hidden');
-                f.appendChild(field('Nama Worker', nama));
 
                 let jum = null;
+                const nameQtyRow = el('div', 'grid grid-cols-12 gap-3 items-end');
+                const namaCol = el('div', 'col-span-8');
+                namaCol.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Nama Worker'));
+                namaCol.appendChild(nama);
+                nameQtyRow.appendChild(namaCol);
+
+                const jumCol = el('div', 'col-span-4');
+                if (isJaseb(o)) {
+                    jum = el('input', cls + ' text-center');
+                    jum.type = 'number';
+                    jum.min = 1;
+                    jum.max = Number(o.jumlah) || 1;
+                    jum.placeholder = '10';
+                    jum.value = '';
+                    jum.oninput = () => err.classList.add('hidden');
+                    jumCol.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Jml ' + (o.jenis || 'LPM')));
+                    jumCol.appendChild(jum);
+                } else {
+                    jum = el('input', cls + ' text-center');
+                    jum.type = 'number';
+                    jum.min = 1;
+                    jum.value = 1;
+                    jum.oninput = () => err.classList.add('hidden');
+                    sisaEl = el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Jumlah');
+                    jumCol.appendChild(sisaEl);
+                    jumCol.appendChild(jum);
+                }
+                nameQtyRow.appendChild(jumCol);
+                f.appendChild(nameQtyRow);
+
                 if (isJaseb(o)) {
                     statEls = {};
                     const stats = el('div', 'grid grid-cols-3 gap-2.5 text-center');
@@ -108,27 +137,6 @@
                     chipBox = el('div', 'flex flex-wrap gap-2');
                     d.appendChild(chipBox);
                     d.appendChild(el('p', 'text-[11px] text-slate-400 mt-2', 'Sesi mengikuti pesanan dan tidak bisa diubah.'));
-                    f.appendChild(d);
-
-                    // Kolom input jumlah LPM yang diambil worker
-                    jum = el('input', cls);
-                    jum.type = 'number';
-                    jum.min = 1;
-                    jum.max = Number(o.jumlah) || 1;
-                    jum.placeholder = 'Contoh: 10';
-                    jum.value = '';
-                    jum.oninput = () => err.classList.add('hidden');
-                    f.appendChild(field('Jumlah ' + (o.jenis || 'LPM') + ' yang Diambil', jum));
-                } else {
-                    jum = el('input', cls);
-                    jum.type = 'number';
-                    jum.min = 1;
-                    jum.value = 1;
-                    jum.oninput = () => err.classList.add('hidden');
-                    sisaEl = el('label', 'block text-xs font-semibold text-slate-700 mb-1.5');
-                    const d = el('div');
-                    d.appendChild(sisaEl);
-                    d.appendChild(jum);
                     f.appendChild(d);
                 }
 
