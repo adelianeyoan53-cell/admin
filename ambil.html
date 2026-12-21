@@ -110,13 +110,15 @@
                     d.appendChild(el('p', 'text-[11px] text-slate-400 mt-2', 'Sesi mengikuti pesanan dan tidak bisa diubah.'));
                     f.appendChild(d);
 
-                    // Kolom jumlah slot/hari yang diambil (otomatis terisi saat memilih hari)
+                    // Kolom input jumlah LPM yang diambil worker
                     jum = el('input', cls);
                     jum.type = 'number';
                     jum.min = 1;
-                    jum.readOnly = true;
-                    jum.value = 0;
-                    f.appendChild(field('Jumlah Hari yang Diambil', jum));
+                    jum.max = Number(o.jumlah) || 1;
+                    jum.placeholder = 'Contoh: 10';
+                    jum.value = '';
+                    jum.oninput = () => err.classList.add('hidden');
+                    f.appendChild(field('Jumlah ' + (o.jenis || 'LPM') + ' yang Diambil', jum));
                 } else {
                     jum = el('input', cls);
                     jum.type = 'number';
@@ -142,6 +144,12 @@
                         let pick;
                         if (isJaseb(cur)) {
                             if (!picked.size) return fail('Pilih minimal 1 hari.');
+                            const lpmPick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
+                            const totalLpm = Number(cur.jumlah) || 0;
+                            const takenLpm = (cur.workers || []).reduce((acc, w) => acc + (Number(w.jumlah) || 0), 0);
+                            const sisaLpm = Math.max(0, totalLpm - takenLpm);
+                            if (lpmPick < 1) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' minimal 1.');
+                            if (lpmPick > sisaLpm) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' melebihi sisa (' + sisaLpm + ').');
                             pick = Array.from(picked).sort((x, y) => x - y);
                         } else {
                             pick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
@@ -149,11 +157,25 @@
                             if (pick > sisaOf(cur)) return fail('Jumlah melebihi sisa (' + sisaOf(cur) + ').');
                         }
                         b.disabled = true;
+                        const lpmAmount = isJaseb(cur) ? parseInt(jum.value, 10) : pick;
                         takeJob(code, n, pick).then(toProses => {
+                            if (isJaseb(cur)) {
+                                // Simpan jumlah LPM ke data worker terbaru tanpa mengubah core.js
+                                const ref = db.collection('orders').doc(code);
+                                ref.get().then(snap => {
+                                    if (!snap.exists) return;
+                                    const data = snap.data();
+                                    const ws = (data.workers || []).slice();
+                                    if (ws.length > 0) {
+                                        ws[ws.length - 1].jumlah = lpmAmount;
+                                        ref.update({ workers: ws });
+                                    }
+                                });
+                            }
                             toast('Berhasil diambil');
                             nama.value = '';
                             picked.clear();
-                            if (jum) jum.value = isJaseb(cur) ? 0 : 1;
+                            if (jum) jum.value = isJaseb(cur) ? '' : 1;
                             if (toProses) {
                                 done = true;
                                 setTimeout(() => { location.href = 'proses.html'; }, 600);
@@ -190,7 +212,9 @@
                         ws.forEach(w => {
                             const item = el('div', 'flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50/70 border border-blue-100 text-xs');
                             item.appendChild(el('span', 'font-bold text-slate-800', w.nama));
-                            const jmlText = w.hari ? (w.hari.length + ' hari (Hari ' + w.hari.join(', ') + ')') : (w.jumlah + ' pcs');
+                            const jmlText = w.hari
+                                ? ((w.jumlah ? w.jumlah + ' ' + (o.jenis || 'LPM') + ' · ' : '') + 'Hari ' + w.hari.join(', '))
+                                : (w.jumlah + ' pcs');
                             item.appendChild(el('span', 'font-semibold text-blue-700', jmlText));
                             takenListBox.appendChild(item);
                         });
@@ -204,13 +228,16 @@
                 const taken = {};
                 (o.workers || []).forEach(w => (w.hari || []).forEach(d => { taken[d] = w.nama; }));
                 picked.forEach(d => { if (taken[d]) picked.delete(d); });
-                const total = totalOf(o), filled = Object.keys(taken).length;
-                statEls.jenis.textContent = o.jumlah || 0;
-                statEls.total.textContent = total;
-                statEls.free.textContent = total - filled;
-                if (chipBox && chipBox._jum) chipBox._jum.value = picked.size;
+                const totalDays = totalOf(o);
+                const totalLpm = Number(o.jumlah) || 0;
+                const takenLpm = (o.workers || []).reduce((acc, w) => acc + (Number(w.jumlah) || 0), 0);
+                const sisaLpm = Math.max(0, totalLpm - takenLpm);
+
+                statEls.jenis.textContent = totalLpm;
+                statEls.total.textContent = totalLpm;
+                statEls.free.textContent = sisaLpm;
                 chipBox.innerHTML = '';
-                for (let d = 1; d <= total; d++) {
+                for (let d = 1; d <= totalDays; d++) {
                     if (taken[d]) {
                         const locked = el(
                             'button',
