@@ -26,7 +26,7 @@ const takenOf = (o) => isJaseb(o) ? takenDays(o).size : (o.workers || []).reduce
 const sisaOf = (o) => Math.max(0, totalOf(o) - takenOf(o));
 const sisaLabel = (o) => (isJaseb(o) ? 'Slot tersedia ' : 'Sisa ') + sisaOf(o) + '/' + totalOf(o) + (isJaseb(o) ? '' : ' pcs');
 
-// ---------- database ----------
+// ---------- database (TIDAK DISENTUH) ----------
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 let orders = [], loaded = false, errMsg = '', onChange = () => {};
@@ -41,33 +41,29 @@ db.collection('orders').orderBy('createdAt', 'desc').onSnapshot(snap => {
 });
 const by = (s) => orders.filter(o => (o.status || 'baru') === s);
 
-// ---------- kerangka halaman (header, popup sandi, toast) ----------
+// ---------- kerangka halaman (desain simple, popup sandi, toast) ----------
 function shell() {
     document.body.insertAdjacentHTML('afterbegin', `
-    <header class="bg-slate-900 text-white sticky top-0 z-50 border-b border-slate-800 shadow-lg">
-        <div class="max-w-2xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
-            <div>
-                <h1 class="text-base font-extrabold tracking-wide">TRAFALGAR STORE</h1>
-                <p class="text-[11px] text-blue-300 font-medium">Dashboard Job</p>
+    <main id="app" class="max-w-3xl mx-auto px-4 py-8 pb-16 space-y-5"></main>
+    <div id="pw-modal" class="hidden fixed inset-0 z-[100] items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-xs rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 text-center">
+            <div class="w-12 h-12 rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl mx-auto">
+                <i class="fa-solid fa-lock"></i>
             </div>
-            <a href="index.html" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold">Beranda</a>
-        </div>
-    </header>
-    <main id="app" class="max-w-2xl mx-auto px-4 py-6 pb-16 space-y-4"></main>
-    <div id="pw-modal" class="hidden fixed inset-0 z-[100] items-center justify-center p-4 bg-slate-900/70 backdrop-blur-sm">
-        <div class="bg-white w-full max-w-xs rounded-3xl shadow-2xl p-5 space-y-3 text-center">
-            <p class="text-3xl">🔒</p>
-            <h2 class="text-base font-extrabold">Sandi Owner</h2>
-            <p class="text-xs text-slate-500">Masukkan sandi owner untuk melanjutkan</p>
-            <input id="pw-input" type="password" autocomplete="off" placeholder="Sandi" class="w-full px-3.5 py-3 rounded-xl bg-slate-50 border border-slate-200 text-center text-lg font-bold focus:outline-none focus:border-blue-500">
-            <p id="pw-err" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl">Sandi salah.</p>
-            <div class="grid grid-cols-2 gap-2">
-                <button type="button" onclick="closePw()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs border border-slate-200 transition">Batal</button>
-                <button type="button" onclick="submitPw()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs transition">Lanjut</button>
+            <div>
+                <h2 class="text-base font-bold text-slate-900">Sandi Owner</h2>
+                <p class="text-xs text-slate-500 mt-1">Masukkan sandi owner untuk melanjutkan</p>
+            </div>
+            <input id="pw-input" type="password" autocomplete="off" placeholder="Sandi"
+                class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-center text-sm font-bold focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition">
+            <p id="pw-err" class="hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl">Sandi salah.</p>
+            <div class="grid grid-cols-2 gap-2.5 pt-1">
+                <button type="button" onclick="closePw()" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-semibold text-xs border border-slate-200 transition">Batal</button>
+                <button type="button" onclick="submitPw()" class="py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs shadow-sm transition">Lanjut</button>
             </div>
         </div>
     </div>
-    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg"></div>`);
+    <div id="toast" class="hidden fixed bottom-6 left-1/2 -translate-x-1/2 z-[110] px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-semibold shadow-lg"></div>`);
     $('pw-input').addEventListener('keydown', e => { if (e.key === 'Enter') submitPw(); });
 }
 
@@ -106,7 +102,7 @@ function submitPw() {
     }
 }
 
-// ---------- aksi ke database ----------
+// ---------- aksi ke database (TIDAK DISENTUH) ----------
 function updateJob(code, fields, msg) {
     db.collection('orders').doc(code).update(fields)
         .then(() => toast(msg))
@@ -148,22 +144,26 @@ function takeJob(code, nama, pick) {
     });
 }
 
-// ---------- komponen tampilan ----------
+// ---------- komponen tampilan (DESAIN SIMPLE & BERSIH) ----------
 function row(k, v) {
-    const r = el('div', 'flex justify-between gap-3');
-    r.appendChild(el('span', 'text-slate-500', k));
-    r.appendChild(el('span', 'font-bold text-right break-words min-w-0', String(v)));
+    const r = el('div', 'flex justify-between gap-3 py-0.5');
+    r.appendChild(el('span', 'text-slate-500 text-xs', k));
+    r.appendChild(el('span', 'font-semibold text-slate-800 text-xs text-right break-words min-w-0', String(v)));
     return r;
 }
 function detailBox(o) {
-    const box = el('div', 'p-3 rounded-2xl bg-slate-50 border border-slate-200 text-xs space-y-1.5 font-medium');
+    const box = el('div', 'p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5');
     const r = [];
     if (isJaseb(o)) {
         r.push(['Nama list', o.namaList], ['Jumlah grup', o.jumlah + ' grup (' + o.jenis + ')'], ['Durasi', o.hari + ' hari × ' + o.sesi + ' sesi']);
         (o.sesiTimes || []).forEach((t, i) => r.push(['Sesi ' + (i + 1), dot(t.start) + ' - ' + dot(t.end) + (t.inrush ? ' (Inrush)' : '')]));
         r.push(['Add-on', (o.addons && o.addons.length) ? o.addons.join(', ') : 'Tidak ada']);
     } else {
-        r.push(['Item', o.item], ['Jumlah', o.qty + 'x'], ['Nama', o.nama]);
+        r.push(['Item', o.item], ['Jumlah', (o.qty || 1) + 'x'], ['Nama', o.nama]);
+        if (o.ukuran) r.push(['Ukuran', o.ukuran]);
+        if (o.theme) r.push(['Theme', o.theme]);
+        if (o.warna) r.push(['Warna', o.warna]);
+        if (o.waktu) r.push(['Waktu', o.waktu]);
         if (o.note) r.push(['Catatan', o.note]);
     }
     r.push(['WhatsApp', o.wa], ['Total', fmtRp(o.total) + (o.approx ? '+' : '')]);
@@ -173,8 +173,8 @@ function detailBox(o) {
 function workersBox(o) {
     const ws = o.workers || [];
     if (!ws.length) return null;
-    const box = el('div', 'p-3 rounded-2xl bg-indigo-50 border border-indigo-100 text-xs space-y-1.5 font-medium');
-    box.appendChild(el('p', 'text-[11px] font-extrabold uppercase tracking-wider text-indigo-700', 'Worker yang mengambil'));
+    const box = el('div', 'p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 space-y-1.5');
+    box.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-blue-700', 'Worker yang mengambil'));
     ws.forEach(w => box.appendChild(row(w.nama, w.hari ? 'Hari ' + w.hari.join(', ') : w.jumlah + ' pcs')));
     return box;
 }
@@ -189,43 +189,45 @@ function btn(cls, text, fn) {
     b.onclick = fn;
     return b;
 }
-const REDBTN = 'bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-bold transition';
+const REDBTN = 'bg-white hover:bg-red-50 text-red-600 border border-red-200 font-semibold transition';
 
 function jobCard(o, mode) {
-    const c = el('div', 'bg-white rounded-3xl border border-slate-200 shadow-sm p-4 space-y-3');
-    const head = el('div', 'flex items-start justify-between gap-2');
+    const c = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+    const head = el('div', 'flex items-start justify-between gap-2 pb-3 border-b border-slate-100');
     const l = el('div', 'min-w-0');
-    l.appendChild(el('p', 'text-base font-black tracking-widest text-blue-600', o.code));
-    l.appendChild(el('p', 'text-[11px] text-slate-400', new Date(o.createdAt).toLocaleString('id-ID')));
+    l.appendChild(el('p', 'text-base font-extrabold tracking-wider text-blue-600', o.code));
+    l.appendChild(el('p', 'text-[11px] text-slate-400 mt-0.5', new Date(o.createdAt).toLocaleString('id-ID')));
     head.appendChild(l);
-    if (mode === 'kosong' || mode === 'proses') head.appendChild(el('span', 'flex-shrink-0 px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-amber-100 text-amber-700', sisaLabel(o)));
+    if (mode === 'kosong' || mode === 'proses') {
+        head.appendChild(el('span', 'flex-shrink-0 px-3 py-1 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700 border border-blue-200', sisaLabel(o)));
+    }
     c.appendChild(head);
     c.appendChild(detailBox(o));
     const wb = workersBox(o);
     if (wb) c.appendChild(wb);
 
     if (mode === 'pending') {
-        const a = el('div', 'grid grid-cols-3 gap-2');
-        a.appendChild(btn('col-span-2 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md transition', 'ACC Job', () => askPw(() => approve(o.code))));
-        a.appendChild(btn('py-3 rounded-2xl text-sm ' + REDBTN, '🗑️ Buang', () => askPw(() => trashJob(o.code))));
+        const a = el('div', 'grid grid-cols-3 gap-2.5 pt-1');
+        a.appendChild(btn('col-span-2 py-3 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition', 'ACC Job', () => askPw(() => approve(o.code))));
+        a.appendChild(btn('py-3 rounded-xl text-sm ' + REDBTN, 'Buang', () => askPw(() => trashJob(o.code))));
         c.appendChild(a);
     } else if (mode === 'kosong') {
-        c.classList.add('cursor-pointer', 'hover:border-blue-300');
+        c.classList.add('cursor-pointer', 'hover:border-blue-400', 'transition');
         c.onclick = () => { location.href = 'ambil.html?kode=' + encodeURIComponent(o.code); };
-        c.appendChild(el('p', 'text-center text-xs font-extrabold text-blue-600', 'Tekan untuk pilih slot →'));
+        c.appendChild(el('p', 'text-center text-xs font-bold text-blue-600 pt-1', 'Tekan untuk pilih slot →'));
     } else if (mode === 'sampah') {
-        const a = el('div', 'grid grid-cols-2 gap-2');
-        a.appendChild(btn('py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold transition', 'Kembalikan ke Pending', () => askPw(() => restoreJob(o.code))));
-        a.appendChild(btn('py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition', 'Hapus Permanen', () => askPw(() => deleteJob(o.code))));
+        const a = el('div', 'grid grid-cols-2 gap-2.5 pt-1');
+        a.appendChild(btn('py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition', 'Kembalikan ke Pending', () => askPw(() => restoreJob(o.code))));
+        a.appendChild(btn('py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition', 'Hapus Permanen', () => askPw(() => deleteJob(o.code))));
         c.appendChild(a);
     } else {
-        const w = el('a', 'block py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center transition', 'Chat Pelanggan');
+        const w = el('a', 'block py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center shadow-sm transition', 'Chat Pelanggan (WhatsApp)');
         w.href = waLink(o.wa); w.target = '_blank'; w.rel = 'noopener';
         c.appendChild(w);
         if (mode === 'proses') {
-            const a = el('div', 'grid grid-cols-3 gap-2');
+            const a = el('div', 'grid grid-cols-3 gap-2.5');
             a.appendChild(btn('col-span-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition', 'Tandai Selesai', () => finish(o.code)));
-            a.appendChild(btn('py-2.5 rounded-xl text-xs ' + REDBTN, '🗑️ Buang', () => askPw(() => trashJob(o.code))));
+            a.appendChild(btn('py-2.5 rounded-xl text-xs ' + REDBTN, 'Buang', () => askPw(() => trashJob(o.code))));
             c.appendChild(a);
         }
     }
@@ -233,16 +235,18 @@ function jobCard(o, mode) {
 }
 
 function pageHead(title, sub) {
-    const w = el('div', 'space-y-1');
-    const back = el('a', 'text-xs font-bold text-slate-400 hover:text-slate-600', '← Beranda');
+    const w = el('div', 'space-y-3');
+    const back = el('a', 'inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm transition', '← Beranda');
     back.href = 'index.html';
     w.appendChild(back);
-    w.appendChild(el('h2', 'text-lg font-black', title));
-    if (sub) w.appendChild(el('p', 'text-xs text-slate-500', sub));
+    const card = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4');
+    card.appendChild(el('h2', 'text-lg sm:text-xl font-bold text-slate-900', title));
+    if (sub) card.appendChild(el('p', 'text-xs text-slate-500 mt-0.5', sub));
+    w.appendChild(card);
     return w;
 }
 function banner(app) {
-    if (errMsg) app.appendChild(el('p', 'text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl', errMsg));
+    if (errMsg) app.appendChild(el('p', 'text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-4 py-3 rounded-xl', errMsg));
 }
 
 const MENU = [
@@ -263,14 +267,14 @@ function pageHome() {
         banner(app);
         const grid = el('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
         MENU.forEach(m => {
-            const a = el('a', 'flex items-center gap-4 p-4 rounded-3xl bg-white border border-slate-200 shadow-sm hover:border-blue-300 transition');
+            const a = el('a', 'flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-blue-400 transition');
             a.href = m.id + '.html';
-            a.appendChild(el('span', 'text-3xl', m.icon));
+            a.appendChild(el('span', 'text-2xl w-11 h-11 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0', m.icon));
             const t = el('span', 'min-w-0 flex-1');
-            t.appendChild(el('span', 'block text-sm font-black', m.title));
+            t.appendChild(el('span', 'block text-sm font-bold text-slate-900', m.title));
             t.appendChild(el('span', 'block text-[11px] text-slate-500 font-medium', m.desc));
             a.appendChild(t);
-            if (m.status) a.appendChild(el('span', 'flex-shrink-0 min-w-[2rem] text-center px-2 py-1 rounded-full bg-blue-600 text-white text-xs font-extrabold', loaded ? String(by(m.status).length) : '…'));
+            if (m.status) a.appendChild(el('span', 'flex-shrink-0 min-w-[2rem] text-center px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold', loaded ? String(by(m.status).length) : '…'));
             grid.appendChild(a);
         });
         app.appendChild(grid);
@@ -286,9 +290,9 @@ function pageList(id) {
         app.innerHTML = '';
         banner(app);
         app.appendChild(pageHead(m.title, m.desc));
-        if (!loaded) { app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10', 'Memuat...')); return; }
+        if (!loaded) { app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Memuat pesanan...')); return; }
         const list = by(m.status);
-        if (!list.length) app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10', 'Belum ada job di sini.'));
+        if (!list.length) app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Belum ada job di sini.'));
         list.forEach(o => app.appendChild(jobCard(o, id)));
     };
     onChange();
@@ -298,9 +302,9 @@ function pageGaji() {
     shell();
     const app = $('app');
     app.appendChild(pageHead('Kalkulator Gaji', 'Hitung gaji worker'));
-    const c = el('div', 'bg-white rounded-3xl border border-slate-200 shadow-sm p-8 text-center space-y-2');
+    const c = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-8 text-center space-y-2');
     c.appendChild(el('p', 'text-3xl', '🧮'));
-    c.appendChild(el('p', 'text-sm font-extrabold', 'Segera hadir'));
+    c.appendChild(el('p', 'text-sm font-bold text-slate-900', 'Segera hadir'));
     c.appendChild(el('p', 'text-xs text-slate-500', 'Isi kalkulator gaji akan ditambahkan nanti.'));
     app.appendChild(c);
 }
@@ -321,7 +325,7 @@ function pageAmbil() {
             app.innerHTML = '';
             banner(app);
             app.appendChild(pageHead('Ambil Job'));
-            app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10', 'Job ini sudah tidak tersedia.'));
+            app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Job ini sudah tidak tersedia.'));
             const a = el('a', 'block text-center text-xs font-bold text-blue-600', '← Kembali ke Job Kosong');
             a.href = 'kosong.html';
             app.appendChild(a);
@@ -336,26 +340,26 @@ function pageAmbil() {
     function build(app, o) {
         app.innerHTML = '';
         banner(app);
-        const back = el('a', 'text-xs font-bold text-slate-400 hover:text-slate-600', '← Job Kosong');
+        const back = el('a', 'inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm transition', '← Job Kosong');
         back.href = 'kosong.html';
         app.appendChild(back);
 
-        const top = el('div', 'bg-gradient-to-br from-slate-900 via-blue-950 to-slate-900 text-white p-5 rounded-3xl shadow-lg');
-        top.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-blue-300', o.code));
-        top.appendChild(el('h2', 'text-xl font-black mt-1 break-words', isJaseb(o) ? o.namaList : o.item));
-        top.appendChild(el('p', 'text-sm font-bold text-blue-200 mt-1', isJaseb(o) ? o.jumlah + ' grup · ' + o.jenis : (o.nama || '')));
+        const top = el('div', 'bg-white rounded-2xl border-2 border-slate-900 p-5 shadow-sm');
+        top.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-blue-600', o.code));
+        top.appendChild(el('h2', 'text-xl font-extrabold text-slate-900 mt-1 break-words', isJaseb(o) ? o.namaList : o.item));
+        top.appendChild(el('p', 'text-xs font-semibold text-slate-500 mt-1', isJaseb(o) ? o.jumlah + ' grup · ' + o.jenis : (o.nama || '')));
         app.appendChild(top);
 
-        const info = el('div', 'bg-white rounded-3xl border border-slate-200 shadow-sm p-4 space-y-3');
+        const info = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3');
         info.appendChild(detailBox(o));
         const wb = workersBox(o);
         if (wb) info.appendChild(wb);
         app.appendChild(info);
 
-        const f = el('div', 'bg-white rounded-3xl border border-slate-200 shadow-sm p-4 space-y-4');
-        const err = el('p', 'hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 px-3 py-2 rounded-xl');
-        const cls = 'w-full px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold focus:outline-none focus:border-blue-500';
-        const field = (label, input) => { const d = el('div'); d.appendChild(el('label', 'block text-[11px] font-bold text-slate-500 mb-1', label)); d.appendChild(input); return d; };
+        const f = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+        const err = el('p', 'hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl');
+        const cls = 'w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition';
+        const field = (label, input) => { const d = el('div'); d.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', label)); d.appendChild(input); return d; };
         const nama = el('input', cls); nama.type = 'text'; nama.placeholder = 'Nama kamu';
         nama.oninput = () => err.classList.add('hidden');
         f.appendChild(field('Nama Worker', nama));
@@ -363,17 +367,17 @@ function pageAmbil() {
         let jum = null;
         if (isJaseb(o)) {
             statEls = {};
-            const stats = el('div', 'grid grid-cols-3 gap-2 text-center');
-            [['total', 'Total slot', 'text-slate-700'], ['filled', 'Slot terisi', 'text-amber-600'], ['free', 'Slot tersedia', 'text-emerald-600']].forEach(([k, label, c2]) => {
-                const b = el('div', 'p-2.5 rounded-2xl bg-slate-50 border border-slate-200');
-                b.appendChild(el('p', 'text-[11px] font-bold text-slate-500', label));
-                statEls[k] = el('p', 'text-xl font-black ' + c2, '0');
+            const stats = el('div', 'grid grid-cols-3 gap-2.5 text-center');
+            [['total', 'Total slot', 'text-slate-900'], ['filled', 'Slot terisi', 'text-amber-600'], ['free', 'Slot tersedia', 'text-emerald-600']].forEach(([k, label, c2]) => {
+                const b = el('div', 'p-3 rounded-xl bg-slate-50 border border-slate-200');
+                b.appendChild(el('p', 'text-[11px] font-semibold text-slate-500', label));
+                statEls[k] = el('p', 'text-xl font-extrabold mt-0.5 ' + c2, '0');
                 b.appendChild(statEls[k]);
                 stats.appendChild(b);
             });
             f.appendChild(stats);
             const d = el('div');
-            d.appendChild(el('label', 'block text-[11px] font-bold text-slate-500 mb-1', 'Pilih Hari (1 hari = semua sesi di hari itu)'));
+            d.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Pilih Hari (1 hari = semua sesi di hari itu)'));
             chipBox = el('div', 'flex flex-wrap gap-2');
             d.appendChild(chipBox);
             d.appendChild(el('p', 'text-[11px] text-slate-400 mt-2', 'Sesi mengikuti pesanan dan tidak bisa diubah.'));
@@ -381,13 +385,13 @@ function pageAmbil() {
         } else {
             jum = el('input', cls); jum.type = 'number'; jum.min = 1; jum.value = 1;
             jum.oninput = () => err.classList.add('hidden');
-            sisaEl = el('label', 'block text-[11px] font-bold text-slate-500 mb-1');
+            sisaEl = el('label', 'block text-xs font-semibold text-slate-700 mb-1.5');
             const d = el('div'); d.appendChild(sisaEl); d.appendChild(jum);
             f.appendChild(d);
         }
         f.appendChild(err);
 
-        const b = btn('w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-sm shadow-md transition', isJaseb(o) ? 'Ambil Slot' : 'Ambil Pesanan', () => {
+        const b = btn('w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition', isJaseb(o) ? 'Ambil Slot' : 'Ambil Pesanan', () => {
             const fail = (m) => { err.textContent = m; err.classList.remove('hidden'); };
             const n = nama.value.trim();
             if (!n) return fail('Nama worker wajib diisi.');
@@ -423,9 +427,9 @@ function pageAmbil() {
         statEls.free.textContent = total - filled;
         chipBox.innerHTML = '';
         for (let d = 1; d <= total; d++) {
-            if (taken[d]) { chipBox.appendChild(el('div', 'px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-bold text-slate-400', 'Hari ' + d + ' · ' + taken[d])); continue; }
+            if (taken[d]) { chipBox.appendChild(el('div', 'px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-400', 'Hari ' + d + ' · ' + taken[d])); continue; }
             const on = picked.has(d);
-            chipBox.appendChild(btn('px-3.5 py-2 rounded-xl text-[11px] font-extrabold border transition ' + (on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50'), 'Hari ' + d, () => {
+            chipBox.appendChild(btn('px-3.5 py-2 rounded-xl text-[11px] font-bold border transition ' + (on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50'), 'Hari ' + d, () => {
                 on ? picked.delete(d) : picked.add(d);
                 if (chipBox._err) chipBox._err.classList.add('hidden');
                 refresh(cur);
