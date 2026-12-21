@@ -5,13 +5,142 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Tong Sampah - Trafalgar Store</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }</style>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f4f7ff 0%, #ffffff 50%, #eef2ff 100%);
+            min-height: 100vh;
+        }
+    </style>
 </head>
 <body class="text-slate-800 antialiased">
     <script src="core.js"></script>
-    <script>pageList('sampah')</script>
+    <script>
+        function renderSampahPage() {
+            shell();
+            const m = MENU.find(x => x.id === 'sampah');
+            const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+            const deletingSet = new Set();
+
+            // Hitung sisa waktu sebelum job dihapus otomatis (7 hari sejak trashedAt)
+            function getRemainingTime(o) {
+                const trashedTime = new Date(o.trashedAt || o.createdAt || Date.now()).getTime();
+                const expireTime = trashedTime + SEVEN_DAYS_MS;
+                const diff = expireTime - Date.now();
+                if (diff <= 0) return { expired: true, label: 'Menghapus otomatis...' };
+
+                const days = Math.floor(diff / (24 * 60 * 60 * 1000));
+                const hours = Math.floor((diff % (24 * 60 * 60 * 1000)) / (60 * 60 * 1000));
+                const mins = Math.floor((diff % (60 * 60 * 1000)) / (60 * 1000));
+
+                if (days > 0) {
+                    return { expired: false, label: `Terhapus dalam ${days} hari ${hours} jam` };
+                }
+                if (hours > 0) {
+                    return { expired: false, label: `Terhapus dalam ${hours} jam ${mins} mnt` };
+                }
+                return { expired: false, label: `Terhapus dalam ${Math.max(1, mins)} mnt` };
+            }
+
+            // Hapus permanen otomatis tanpa toast berulang jika sudah lewat 7 hari
+            function autoDeleteExpired(list) {
+                list.forEach(o => {
+                    const info = getRemainingTime(o);
+                    if (info.expired && !deletingSet.has(o.code)) {
+                        deletingSet.add(o.code);
+                        db.collection('orders').doc(o.code).delete()
+                            .then(() => {
+                                toast(`Job ${o.code} otomatis dihapus (lebih dari 7 hari)`);
+                            })
+                            .catch(err => {
+                                console.error('Gagal auto-delete', o.code, err);
+                                deletingSet.delete(o.code);
+                            });
+                    }
+                });
+            }
+
+            function renderSampahCard(o) {
+                const info = getRemainingTime(o);
+                const c = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+
+                // Header Kartu
+                const head = el('div', 'flex items-start justify-between gap-2 pb-3 border-b border-slate-100');
+                const l = el('div', 'min-w-0');
+                l.appendChild(el('p', 'text-base font-extrabold tracking-wider text-blue-600', o.code));
+                const trashedDate = o.trashedAt ? new Date(o.trashedAt).toLocaleString('id-ID') : new Date(o.createdAt).toLocaleString('id-ID');
+                l.appendChild(el('p', 'text-[11px] text-slate-400 mt-0.5', 'Dibuang: ' + trashedDate));
+                head.appendChild(l);
+
+                // Badge hitung mundur 7 hari
+                const badge = el(
+                    'span',
+                    'flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ' +
+                    (info.expired ? 'bg-red-100 text-red-700 border-red-200' : 'bg-amber-50 text-amber-700 border-amber-200')
+                );
+                badge.innerHTML = `<i class="fa-regular fa-clock"></i><span>${info.label}</span>`;
+                head.appendChild(badge);
+                c.appendChild(head);
+
+                // Detail Pesanan & Worker
+                c.appendChild(detailBox(o));
+                const wb = workersBox(o);
+                if (wb) c.appendChild(wb);
+
+                // Tombol Aksi
+                const actions = el('div', 'grid grid-cols-2 gap-2.5 pt-1');
+                actions.appendChild(btn(
+                    'py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-semibold transition',
+                    'Kembalikan ke Pending',
+                    () => askPw(() => restoreJob(o.code))
+                ));
+                actions.appendChild(btn(
+                    'py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition',
+                    'Hapus Permanen',
+                    () => askPw(() => deleteJob(o.code))
+                ));
+                c.appendChild(actions);
+
+                return c;
+            }
+
+            onChange = () => {
+                const app = $('app');
+                app.innerHTML = '';
+                banner(app);
+                app.appendChild(pageHead(m.title, 'Job di tong sampah otomatis dihapus permanen setelah 7 hari.'));
+
+                if (!loaded) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Memuat pesanan...'));
+                    return;
+                }
+
+                const list = by(m.status);
+                if (!list.length) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Tong sampah kosong.'));
+                    return;
+                }
+
+                // Jalankan pengecekan hapus otomatis untuk job >= 7 hari
+                autoDeleteExpired(list);
+
+                const activeList = list.filter(o => !getRemainingTime(o).expired);
+                if (!activeList.length) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Membersihkan job kedaluwarsa...'));
+                    return;
+                }
+
+                activeList.forEach(o => app.appendChild(renderSampahCard(o)));
+            };
+
+            onChange();
+        }
+
+        renderSampahPage();
+    </script>
 </body>
 </html>

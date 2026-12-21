@@ -132,6 +132,16 @@
                 }
 
                 c.appendChild(splitWrap);
+
+                // Tombol Hapus ke Tong Sampah
+                const trashBtn = btn(
+                    'flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-xs ' + REDBTN,
+                    '',
+                    () => askPw(() => trashJob(o.code))
+                );
+                trashBtn.innerHTML = '<i class="fa-solid fa-trash-can"></i><span>Hapus ke Tong Sampah</span>';
+                c.appendChild(trashBtn);
+
                 return { card: c, res };
             }
 
