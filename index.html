@@ -8,10 +8,47 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }</style>
+    <style>
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: #f8fafc;
+        }
+    </style>
 </head>
 <body class="text-slate-800 antialiased">
     <script src="core.js"></script>
-    <script>pageHome()</script>
+    <script>
+        function renderHomeMobile() {
+            shell();
+            onChange = () => {
+                const app = $('app');
+                app.innerHTML = '';
+                banner(app);
+
+                const list = el('div', 'flex flex-col gap-3 w-full');
+                MENU.forEach(m => {
+                    const a = el('a', 'flex items-center justify-between gap-4 w-full px-5 py-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-blue-400 active:scale-[0.99] transition');
+                    a.href = m.id + '.html';
+
+                    const t = el('span', 'min-w-0 flex-1');
+                    t.appendChild(el('span', 'block text-sm sm:text-base font-bold text-slate-900', m.title));
+                    t.appendChild(el('span', 'block text-xs text-slate-500 font-medium mt-0.5', m.desc));
+                    a.appendChild(t);
+
+                    if (m.status) {
+                        a.appendChild(el(
+                            'span',
+                            'flex-shrink-0 min-w-[2.25rem] text-center px-3 py-1 rounded-full bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold',
+                            loaded ? String(by(m.status).length) : '…'
+                        ));
+                    }
+                    list.appendChild(a);
+                });
+                app.appendChild(list);
+            };
+            onChange();
+        }
+        renderHomeMobile();
+    </script>
 </body>
 </html>
