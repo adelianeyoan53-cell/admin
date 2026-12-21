@@ -5,13 +5,196 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Ambil Slot - Trafalgar Store</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }</style>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f4f7ff 0%, #ffffff 50%, #eef2ff 100%);
+            min-height: 100vh;
+        }
+    </style>
 </head>
 <body class="text-slate-800 antialiased">
     <script src="core.js"></script>
-    <script>pageAmbil()</script>
+    <script>
+        function renderAmbilPage() {
+            shell();
+            const code = new URLSearchParams(location.search).get('kode');
+            let built = false, done = false, cur = null;
+            const picked = new Set();
+            let chipBox, statEls, sisaEl;
+
+            onChange = () => {
+                if (done) return;
+                const app = $('app');
+                if (!loaded) {
+                    app.innerHTML = '<p class="text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200">Memuat...</p>';
+                    return;
+                }
+                const o = orders.find(x => x.code === code);
+                if (!o || (o.status || 'baru') !== 'kosong') {
+                    app.innerHTML = '';
+                    banner(app);
+                    app.appendChild(pageHead('Ambil Job'));
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Job ini sudah tidak tersedia.'));
+                    const a = el('a', 'block text-center text-xs font-bold text-blue-600 mt-2', '← Kembali ke Job Kosong');
+                    a.href = 'kosong.html';
+                    app.appendChild(a);
+                    built = false;
+                    return;
+                }
+                cur = o;
+                if (!built) { build(app, o); built = true; }
+                refresh(o);
+            };
+
+            function build(app, o) {
+                app.innerHTML = '';
+                banner(app);
+
+                const back = el('a', 'inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm transition', '← Job Kosong');
+                back.href = 'kosong.html';
+                app.appendChild(back);
+
+                const top = el('div', 'bg-white rounded-2xl border-2 border-slate-900 p-5 shadow-sm');
+                top.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-blue-600', o.code));
+                top.appendChild(el('h2', 'text-xl font-extrabold text-slate-900 mt-1 break-words', isJaseb(o) ? o.namaList : o.item));
+                top.appendChild(el('p', 'text-xs font-semibold text-slate-500 mt-1', isJaseb(o) ? o.jumlah + ' grup · ' + o.jenis : (o.nama || '')));
+                app.appendChild(top);
+
+                const info = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3');
+                info.appendChild(detailBox(o));
+                const wb = workersBox(o);
+                if (wb) info.appendChild(wb);
+                app.appendChild(info);
+
+                const f = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+                const err = el('p', 'hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl');
+                const cls = 'w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition';
+                const field = (label, input) => {
+                    const d = el('div');
+                    d.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', label));
+                    d.appendChild(input);
+                    return d;
+                };
+
+                const nama = el('input', cls);
+                nama.type = 'text';
+                nama.placeholder = 'Nama kamu';
+                nama.oninput = () => err.classList.add('hidden');
+                f.appendChild(field('Nama Worker', nama));
+
+                let jum = null;
+                if (isJaseb(o)) {
+                    statEls = {};
+                    const stats = el('div', 'grid grid-cols-3 gap-2.5 text-center');
+                    [
+                        ['jenis', o.jenis || 'LPM', 'text-slate-900'],
+                        ['total', 'Slot tersedia', 'text-blue-600'],
+                        ['free', 'Slot tersisa', 'text-emerald-600']
+                    ].forEach(([k, label, c2]) => {
+                        const b = el('div', 'p-3 rounded-xl bg-slate-50 border border-slate-200');
+                        b.appendChild(el('p', 'text-[11px] font-semibold text-slate-500', label));
+                        statEls[k] = el('p', 'text-xl font-extrabold mt-0.5 ' + c2, k === 'jenis' ? (o.jumlah || 0) : '0');
+                        b.appendChild(statEls[k]);
+                        stats.appendChild(b);
+                    });
+                    f.appendChild(stats);
+
+                    const d = el('div');
+                    d.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Pilih Hari (1 hari = semua sesi di hari itu)'));
+                    chipBox = el('div', 'flex flex-wrap gap-2');
+                    d.appendChild(chipBox);
+                    d.appendChild(el('p', 'text-[11px] text-slate-400 mt-2', 'Sesi mengikuti pesanan dan tidak bisa diubah.'));
+                    f.appendChild(d);
+                } else {
+                    jum = el('input', cls);
+                    jum.type = 'number';
+                    jum.min = 1;
+                    jum.value = 1;
+                    jum.oninput = () => err.classList.add('hidden');
+                    sisaEl = el('label', 'block text-xs font-semibold text-slate-700 mb-1.5');
+                    const d = el('div');
+                    d.appendChild(sisaEl);
+                    d.appendChild(jum);
+                    f.appendChild(d);
+                }
+
+                f.appendChild(err);
+
+                const b = btn(
+                    'w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-sm transition',
+                    isJaseb(o) ? 'Ambil Slot' : 'Ambil Pesanan',
+                    () => {
+                        const fail = (m) => { err.textContent = m; err.classList.remove('hidden'); };
+                        const n = nama.value.trim();
+                        if (!n) return fail('Nama worker wajib diisi.');
+                        let pick;
+                        if (isJaseb(cur)) {
+                            if (!picked.size) return fail('Pilih minimal 1 hari.');
+                            pick = Array.from(picked).sort((x, y) => x - y);
+                        } else {
+                            pick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
+                            if (pick < 1) return fail('Jumlah minimal 1.');
+                            if (pick > sisaOf(cur)) return fail('Jumlah melebihi sisa (' + sisaOf(cur) + ').');
+                        }
+                        b.disabled = true;
+                        takeJob(code, n, pick).then(toProses => {
+                            done = true;
+                            toast('Berhasil diambil');
+                            setTimeout(() => { location.href = toProses ? 'proses.html' : 'kosong.html'; }, 600);
+                        }).catch(e => { b.disabled = false; fail(e.message); });
+                    }
+                );
+                f.appendChild(b);
+                app.appendChild(f);
+                chipBox && (chipBox._err = err);
+            }
+
+            function refresh(o) {
+                if (!isJaseb(o)) {
+                    sisaEl.textContent = 'Jumlah yang diambil (sisa ' + sisaOf(o) + ' dari ' + totalOf(o) + ' pcs)';
+                    return;
+                }
+                const taken = {};
+                (o.workers || []).forEach(w => (w.hari || []).forEach(d => { taken[d] = w.nama; }));
+                picked.forEach(d => { if (taken[d]) picked.delete(d); });
+                const total = totalOf(o), filled = Object.keys(taken).length;
+                statEls.jenis.textContent = o.jumlah || 0;
+                statEls.total.textContent = total;
+                statEls.free.textContent = total - filled;
+                chipBox.innerHTML = '';
+                for (let d = 1; d <= total; d++) {
+                    if (taken[d]) {
+                        const locked = el(
+                            'button',
+                            'px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-400 cursor-not-allowed opacity-75',
+                            'Hari ' + d + ' · ' + taken[d]
+                        );
+                        locked.type = 'button';
+                        locked.disabled = true;
+                        chipBox.appendChild(locked);
+                        continue;
+                    }
+                    const on = picked.has(d);
+                    chipBox.appendChild(btn(
+                        'px-3.5 py-2 rounded-xl text-[11px] font-bold border transition ' +
+                        (on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50'),
+                        'Hari ' + d,
+                        () => {
+                            on ? picked.delete(d) : picked.add(d);
+                            if (chipBox._err) chipBox._err.classList.add('hidden');
+                            refresh(cur);
+                        }
+                    ));
+                }
+            }
+            onChange();
+        }
+
+        renderAmbilPage();
+    </script>
 </body>
 </html>
