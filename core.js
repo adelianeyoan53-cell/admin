@@ -26,7 +26,7 @@ const takenOf = (o) => isJaseb(o) ? takenDays(o).size : (o.workers || []).reduce
 const sisaOf = (o) => Math.max(0, totalOf(o) - takenOf(o));
 const sisaLabel = (o) => (isJaseb(o) ? 'Slot tersedia ' : 'Sisa ') + sisaOf(o) + '/' + totalOf(o) + (isJaseb(o) ? '' : ' pcs');
 
-// ---------- database (TIDAK DISENTUH) ----------
+// ---------- database ----------
 firebase.initializeApp(firebaseConfig);
 const db = firebase.firestore();
 let orders = [], loaded = false, errMsg = '', onChange = () => {};
@@ -105,7 +105,7 @@ function submitPw() {
     }
 }
 
-// ---------- aksi ke database (TIDAK DISENTUH) ----------
+// ---------- aksi ke database ----------
 function updateJob(code, fields, msg) {
     db.collection('orders').doc(code).update(fields)
         .then(() => toast(msg))
@@ -252,12 +252,12 @@ function banner(app) {
 }
 
 const MENU = [
-    { id: 'pending', icon: '⏳', title: 'Job Pending', desc: 'Menunggu persetujuan owner', status: 'baru' },
-    { id: 'kosong', icon: '📋', title: 'Job Kosong', desc: 'Sudah disetujui, siap diambil worker', status: 'kosong' },
-    { id: 'proses', icon: '⚙️', title: 'Job Proses', desc: 'Sedang dikerjakan worker', status: 'proses' },
-    { id: 'selesai', icon: '✅', title: 'Job Selesai', desc: 'Job yang sudah beres', status: 'selesai' },
-    { id: 'sampah', icon: '🗑️', title: 'Tong Sampah', desc: 'Job yang tidak dikerjakan', status: 'sampah' },
-    { id: 'gaji', icon: '🧮', title: 'Kalkulator Gaji', desc: 'Hitung gaji worker', status: null }
+    { id: 'pending', title: 'Job Pending', desc: 'Menunggu persetujuan owner', status: 'baru' },
+    { id: 'kosong', title: 'Job Kosong', desc: 'Sudah disetujui, siap diambil worker', status: 'kosong' },
+    { id: 'proses', title: 'Job Proses', desc: 'Sedang dikerjakan worker', status: 'proses' },
+    { id: 'selesai', title: 'Job Selesai', desc: 'Job yang sudah beres', status: 'selesai' },
+    { id: 'sampah', title: 'Tong Sampah', desc: 'Job yang tidak dikerjakan', status: 'sampah' },
+    { id: 'gaji', title: 'Kalkulator Gaji', desc: 'Hitung gaji worker', status: null }
 ];
 
 // ================= HALAMAN =================
