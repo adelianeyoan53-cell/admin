@@ -73,12 +73,6 @@
                 const f = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
                 const err = el('p', 'hidden text-xs font-semibold text-red-700 bg-red-50 border border-red-200 px-3 py-2 rounded-xl');
                 const cls = 'w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-300 text-sm font-semibold focus:bg-white focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition';
-                const field = (label, input) => {
-                    const d = el('div');
-                    d.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', label));
-                    d.appendChild(input);
-                    return d;
-                };
 
                 const nama = el('input', cls);
                 nama.type = 'text';
@@ -93,26 +87,21 @@
                 nameQtyRow.appendChild(namaCol);
 
                 const jumCol = el('div', 'col-span-4');
+                jum = el('input', cls + ' text-center');
+                jum.type = 'number';
+                jum.min = 1;
+                jum.oninput = () => err.classList.add('hidden');
                 if (isJaseb(o)) {
-                    jum = el('input', cls + ' text-center');
-                    jum.type = 'number';
-                    jum.min = 1;
                     jum.max = Number(o.jumlah) || 1;
                     jum.placeholder = '10';
                     jum.value = '';
-                    jum.oninput = () => err.classList.add('hidden');
                     jumCol.appendChild(el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Jml ' + (o.jenis || 'LPM')));
-                    jumCol.appendChild(jum);
                 } else {
-                    jum = el('input', cls + ' text-center');
-                    jum.type = 'number';
-                    jum.min = 1;
                     jum.value = 1;
-                    jum.oninput = () => err.classList.add('hidden');
                     sisaEl = el('label', 'block text-xs font-semibold text-slate-700 mb-1.5', 'Jumlah');
                     jumCol.appendChild(sisaEl);
-                    jumCol.appendChild(jum);
                 }
+                jumCol.appendChild(jum);
                 nameQtyRow.appendChild(jumCol);
                 f.appendChild(nameQtyRow);
 
@@ -121,12 +110,12 @@
                     const stats = el('div', 'grid grid-cols-3 gap-2.5 text-center');
                     [
                         ['jenis', o.jenis || 'LPM', 'text-slate-900'],
-                        ['total', 'Slot tersedia', 'text-blue-600'],
-                        ['free', 'Slot tersisa', 'text-emerald-600']
+                        ['days', 'Slot hari tersisa', 'text-blue-600'],
+                        ['free', 'Slot tersedia', 'text-emerald-600']
                     ].forEach(([k, label, c2]) => {
                         const b = el('div', 'p-3 rounded-xl bg-slate-50 border border-slate-200');
                         b.appendChild(el('p', 'text-[11px] font-semibold text-slate-500', label));
-                        statEls[k] = el('p', 'text-xl font-extrabold mt-0.5 ' + c2, k === 'jenis' ? (o.jumlah || 0) : '0');
+                        statEls[k] = el('p', 'text-xl font-extrabold mt-0.5 ' + c2, '0');
                         b.appendChild(statEls[k]);
                         stats.appendChild(b);
                     });
@@ -153,11 +142,9 @@
                         if (isJaseb(cur)) {
                             if (!picked.size) return fail('Pilih minimal 1 hari.');
                             const lpmPick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
-                            const totalLpm = Number(cur.jumlah) || 0;
-                            const takenLpm = (cur.workers || []).reduce((acc, w) => acc + (Number(w.jumlah) || 0), 0);
-                            const sisaLpm = Math.max(0, totalLpm - takenLpm);
+                            const maxLpm = Number(cur.jumlah) || 0; // batas per hari
                             if (lpmPick < 1) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' minimal 1.');
-                            if (lpmPick > sisaLpm) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' melebihi sisa (' + sisaLpm + ').');
+                            if (lpmPick > maxLpm) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' maksimal ' + maxLpm + ' per hari.');
                             pick = Array.from(picked).sort((x, y) => x - y);
                         } else {
                             pick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
@@ -204,8 +191,7 @@
                 f.appendChild(takenListWrap);
 
                 app.appendChild(f);
-                chipBox && (chipBox._err = err);
-                chipBox && (chipBox._jum = jum);
+                if (chipBox) chipBox._err = err;
             }
 
             function refresh(o) {
@@ -238,12 +224,12 @@
                 picked.forEach(d => { if (taken[d]) picked.delete(d); });
                 const totalDays = totalOf(o);
                 const totalLpm = Number(o.jumlah) || 0;
-                const takenLpm = (o.workers || []).reduce((acc, w) => acc + (Number(w.jumlah) || 0), 0);
-                const sisaLpm = Math.max(0, totalLpm - takenLpm);
+                let daysLeft = 0;
+                for (let d = 1; d <= totalDays; d++) if (!taken[d]) daysLeft++;
 
-                statEls.jenis.textContent = totalLpm;
-                statEls.total.textContent = totalLpm;
-                statEls.free.textContent = sisaLpm;
+                statEls.jenis.textContent = totalLpm;            // jumlah asli yang dipesan
+                statEls.days.textContent = daysLeft;             // hari yang belum diambil
+                statEls.free.textContent = totalLpm * daysLeft;  // LPM x hari tersisa
                 chipBox.innerHTML = '';
                 for (let d = 1; d <= totalDays; d++) {
                     if (taken[d]) {
