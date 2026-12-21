@@ -109,6 +109,14 @@
                     d.appendChild(chipBox);
                     d.appendChild(el('p', 'text-[11px] text-slate-400 mt-2', 'Sesi mengikuti pesanan dan tidak bisa diubah.'));
                     f.appendChild(d);
+
+                    // Kolom jumlah slot/hari yang diambil (otomatis terisi saat memilih hari)
+                    jum = el('input', cls);
+                    jum.type = 'number';
+                    jum.min = 1;
+                    jum.readOnly = true;
+                    jum.value = 0;
+                    f.appendChild(field('Jumlah Hari yang Diambil', jum));
                 } else {
                     jum = el('input', cls);
                     jum.type = 'number';
@@ -142,18 +150,53 @@
                         }
                         b.disabled = true;
                         takeJob(code, n, pick).then(toProses => {
-                            done = true;
                             toast('Berhasil diambil');
-                            setTimeout(() => { location.href = toProses ? 'proses.html' : 'kosong.html'; }, 600);
+                            nama.value = '';
+                            picked.clear();
+                            if (jum) jum.value = isJaseb(cur) ? 0 : 1;
+                            if (toProses) {
+                                done = true;
+                                setTimeout(() => { location.href = 'proses.html'; }, 600);
+                            } else {
+                                b.disabled = false;
+                            }
                         }).catch(e => { b.disabled = false; fail(e.message); });
                     }
                 );
                 f.appendChild(b);
+
+                // Daftar Nama & Jumlah yang sudah mengambil job (langsung tampil di bawah tanpa popup)
+                const takenListWrap = el('div', 'pt-4 border-t border-slate-100 space-y-2');
+                takenListWrap.appendChild(el('p', 'text-xs font-bold text-slate-700', 'Sudah Diambil Oleh'));
+                const takenListBox = el('div', 'space-y-1.5');
+                takenListBox.id = 'taken-list-inline';
+                takenListWrap.appendChild(takenListBox);
+                f.appendChild(takenListWrap);
+
                 app.appendChild(f);
                 chipBox && (chipBox._err = err);
+                chipBox && (chipBox._jum = jum);
             }
 
             function refresh(o) {
+                // Perbarui daftar nama & jumlah yang sudah diambil di bagian bawah
+                const takenListBox = $('taken-list-inline');
+                if (takenListBox) {
+                    takenListBox.innerHTML = '';
+                    const ws = o.workers || [];
+                    if (!ws.length) {
+                        takenListBox.appendChild(el('p', 'text-xs text-slate-400 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5', 'Belum ada yang mengambil slot ini.'));
+                    } else {
+                        ws.forEach(w => {
+                            const item = el('div', 'flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-blue-50/70 border border-blue-100 text-xs');
+                            item.appendChild(el('span', 'font-bold text-slate-800', w.nama));
+                            const jmlText = w.hari ? (w.hari.length + ' hari (Hari ' + w.hari.join(', ') + ')') : (w.jumlah + ' pcs');
+                            item.appendChild(el('span', 'font-semibold text-blue-700', jmlText));
+                            takenListBox.appendChild(item);
+                        });
+                    }
+                }
+
                 if (!isJaseb(o)) {
                     sisaEl.textContent = 'Jumlah yang diambil (sisa ' + sisaOf(o) + ' dari ' + totalOf(o) + ' pcs)';
                     return;
@@ -165,6 +208,7 @@
                 statEls.jenis.textContent = o.jumlah || 0;
                 statEls.total.textContent = total;
                 statEls.free.textContent = total - filled;
+                if (chipBox && chipBox._jum) chipBox._jum.value = picked.size;
                 chipBox.innerHTML = '';
                 for (let d = 1; d <= total; d++) {
                     if (taken[d]) {
