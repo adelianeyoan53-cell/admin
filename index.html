@@ -6,49 +6,104 @@
     <title>Dashboard - Trafalgar Store</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Firebase SDK tetap utuh tanpa diubah -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
     <style>
         body {
             font-family: 'Plus Jakarta Sans', sans-serif;
             background: #f8fafc;
+            overflow-x: hidden;
+        }
+
+        /* Membatasi lebar container agar fokus & rapi seperti aplikasi HP */
+        main,
+        .container,
+        .max-w-7xl,
+        .max-w-6xl,
+        .max-w-5xl,
+        .max-w-4xl,
+        .max-w-3xl,
+        .max-w-2xl {
+            max-width: 480px !important;
+            margin-left: auto !important;
+            margin-right: auto !important;
+        }
+
+        /* Memaksa semua layout Grid yang samping-sampingan menjadi 1 kolom memanjang ke bawah */
+        .grid,
+        [class*="grid-cols-"] {
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+            gap: 0.875rem !important;
+        }
+
+        /* Memaksa layout Flex yang melebar jadi menumpuk vertikal rapi */
+        .flex-row,
+        .sm\:flex-row,
+        .md\:flex-row,
+        .lg\:flex-row {
+            flex-direction: column !important;
+            align-items: stretch !important;
+        }
+
+        /* Memastikan elemen kartu & tombol memenuhi lebar layar HP */
+        .w-1\/2, .w-1\/3, .w-2\/3, .w-1\/4, .w-3\/4,
+        [class*="sm:w-"], [class*="md:w-"], [class*="lg:w-"] {
+            width: 100% !important;
+        }
+
+        /* Pengecualian untuk elemen kecil agar ikon/badge di dalam teks tidak ikut rusak */
+        button, a, input, select, textarea {
+            max-width: 100%;
+        }
+
+        /* Sentuhan estetika tambahan untuk tampilan kartu mobile */
+        .rounded-xl, .rounded-2xl {
+            border-radius: 1rem !important;
         }
     </style>
 </head>
-<body class="text-slate-800 antialiased">
+<body class="text-slate-800 antialiased pb-10">
+    <!-- Logika aplikasi asli tetap dipanggil tanpa diubah -->
     <script src="core.js"></script>
     <script>
-        function renderHomeMobile() {
-            shell();
-            onChange = () => {
-                const app = $('app');
-                app.innerHTML = '';
-                banner(app);
+        pageHome();
 
-                const list = el('div', 'flex flex-col gap-3 w-full');
-                MENU.forEach(m => {
-                    const a = el('a', 'flex items-center justify-between gap-4 w-full px-5 py-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-blue-400 active:scale-[0.99] transition');
-                    a.href = m.id + '.html';
+        // Fungsi otomatis untuk menghapus semua emoji/emotikon dari tampilan HTML
+        // tanpa mengubah data di Firebase atau kode di core.js
+        (function () {
+            const emojiRegex = /[\p{Extended_Pictographic}\p{Emoji_Presentation}\uFE0F]/gu;
 
-                    const t = el('span', 'min-w-0 flex-1');
-                    t.appendChild(el('span', 'block text-sm sm:text-base font-bold text-slate-900', m.title));
-                    t.appendChild(el('span', 'block text-xs text-slate-500 font-medium mt-0.5', m.desc));
-                    a.appendChild(t);
-
-                    if (m.status) {
-                        a.appendChild(el(
-                            'span',
-                            'flex-shrink-0 min-w-[2.25rem] text-center px-3 py-1 rounded-full bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold',
-                            loaded ? String(by(m.status).length) : '…'
-                        ));
+            function cleanEmojisFromNode(node) {
+                if (node.nodeType === Node.TEXT_NODE) {
+                    if (emojiRegex.test(node.nodeValue)) {
+                        node.nodeValue = node.nodeValue.replace(emojiRegex, '').replace(/\s{2,}/g, ' ').trimStart();
                     }
-                    list.appendChild(a);
+                } else if (node.nodeType === Node.ELEMENT_NODE && !['SCRIPT', 'STYLE', 'INPUT', 'TEXTAREA'].includes(node.tagName)) {
+                    node.childNodes.forEach(cleanEmojisFromNode);
+                }
+            }
+
+            // Jalankan saat halaman selesai dimuat
+            window.addEventListener('DOMContentLoaded', () => cleanEmojisFromNode(document.body));
+
+            // Pantau perubahan DOM jika ada data baru dari Firebase/core.js yang muncul
+            const observer = new MutationObserver((mutations) => {
+                mutations.forEach((mutation) => {
+                    mutation.addedNodes.forEach(cleanEmojisFromNode);
+                    if (mutation.type === 'characterData') {
+                        cleanEmojisFromNode(mutation.target);
+                    }
                 });
-                app.appendChild(list);
-            };
-            onChange();
-        }
-        renderHomeMobile();
+            });
+
+            observer.observe(document.body, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+        })();
     </script>
 </body>
 </html>
