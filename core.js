@@ -267,16 +267,15 @@ function pageHome() {
         const app = $('app');
         app.innerHTML = '';
         banner(app);
-        const grid = el('div', 'grid grid-cols-1 sm:grid-cols-2 gap-3');
+        const grid = el('div', 'grid grid-cols-1 gap-3');
         MENU.forEach(m => {
-            const a = el('a', 'flex items-center gap-4 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-blue-400 transition');
+            const a = el('a', 'flex items-center justify-between gap-4 px-5 py-4 rounded-2xl bg-white border border-slate-200 shadow-sm hover:border-blue-400 active:scale-[0.99] transition');
             a.href = m.id + '.html';
-            a.appendChild(el('span', 'text-2xl w-11 h-11 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-center shrink-0', m.icon));
             const t = el('span', 'min-w-0 flex-1');
-            t.appendChild(el('span', 'block text-sm font-bold text-slate-900', m.title));
-            t.appendChild(el('span', 'block text-[11px] text-slate-500 font-medium', m.desc));
+            t.appendChild(el('span', 'block text-sm sm:text-base font-bold text-slate-900', m.title));
+            t.appendChild(el('span', 'block text-xs text-slate-500 font-medium mt-0.5', m.desc));
             a.appendChild(t);
-            if (m.status) a.appendChild(el('span', 'flex-shrink-0 min-w-[2rem] text-center px-2.5 py-1 rounded-full bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold', loaded ? String(by(m.status).length) : '…'));
+            if (m.status) a.appendChild(el('span', 'flex-shrink-0 min-w-[2.25rem] text-center px-3 py-1 rounded-full bg-blue-100 text-blue-700 border border-blue-200 text-xs font-bold', loaded ? String(by(m.status).length) : '…'));
             grid.appendChild(a);
         });
         app.appendChild(grid);
