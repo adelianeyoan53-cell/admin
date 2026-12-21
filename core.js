@@ -228,9 +228,8 @@ function jobCard(o, mode) {
         w.href = waLink(o.wa); w.target = '_blank'; w.rel = 'noopener';
         c.appendChild(w);
         if (mode === 'proses') {
-            const a = el('div', 'grid grid-cols-3 gap-2.5');
-            a.appendChild(btn('col-span-2 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition', 'Tandai Selesai', () => finish(o.code)));
-            a.appendChild(btn('py-2.5 rounded-xl text-xs ' + REDBTN, 'Buang', () => askPw(() => trashJob(o.code))));
+            const a = el('div', 'pt-1');
+            a.appendChild(btn('w-full py-2.5 rounded-xl text-xs ' + REDBTN, 'Buang', () => askPw(() => trashJob(o.code))));
             c.appendChild(a);
         }
     }
