@@ -5,13 +5,234 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Kalkulator Gaji - Trafalgar Store</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }</style>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f4f7ff 0%, #ffffff 50%, #eef2ff 100%);
+            min-height: 100vh;
+        }
+    </style>
 </head>
 <body class="text-slate-800 antialiased">
     <script src="core.js"></script>
-    <script>pageGaji()</script>
+    <script>
+        function renderGajiPage() {
+            shell();
+            const targetCode = new URLSearchParams(location.search).get('kode');
+
+            // Hitung potongan 20% dan pembagian 80% secara proporsional
+            function calculateJobSplit(o) {
+                const totalHarga = Number(o.total) || 0;
+                const feeAdmin = Math.round(totalHarga * 0.20); // Potongan 20%
+                const poolWorker = totalHarga - feeAdmin;       // Sisa 80% untuk worker
+
+                const ws = o.workers || [];
+                const isJ = isJaseb(o);
+
+                const units = ws.map(w => {
+                    if (isJ) {
+                        const daysCount = Array.isArray(w.hari) ? w.hari.length : 0;
+                        return {
+                            nama: w.nama || 'Tanpa Nama',
+                            count: daysCount,
+                            label: daysCount ? ('Hari ' + w.hari.join(', ')) : '0 hari',
+                            unitName: 'hari'
+                        };
+                    } else {
+                        const qtyCount = Number(w.jumlah) || 0;
+                        return {
+                            nama: w.nama || 'Tanpa Nama',
+                            count: qtyCount,
+                            label: qtyCount + ' pcs',
+                            unitName: 'pcs'
+                        };
+                    }
+                });
+
+                const totalUnits = units.reduce((sum, u) => sum + u.count, 0);
+
+                // Worker terakhir menerima sisa pembulatan agar total pembagian pas 100%
+                let distributed = 0;
+                const shares = units.map((u, idx) => {
+                    let amount = 0;
+                    let percent = 0;
+                    if (totalUnits > 0) {
+                        percent = (u.count / totalUnits) * 100;
+                        if (idx === units.length - 1) {
+                            amount = Math.max(0, poolWorker - distributed);
+                        } else {
+                            amount = Math.round((u.count / totalUnits) * poolWorker);
+                            distributed += amount;
+                        }
+                    }
+                    return Object.assign({}, u, { amount, percent, totalUnits });
+                });
+
+                return { totalHarga, feeAdmin, poolWorker, shares, totalUnits, isJ };
+            }
+
+            function buildJobCalcCard(o) {
+                const res = calculateJobSplit(o);
+                const c = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+
+                // Header
+                const head = el('div', 'flex items-start justify-between gap-2 pb-3 border-b border-slate-100');
+                const l = el('div', 'min-w-0');
+                l.appendChild(el('p', 'text-base font-extrabold tracking-wider text-blue-600', o.code));
+                l.appendChild(el('p', 'text-xs font-semibold text-slate-700 mt-0.5 truncate', isJaseb(o) ? (o.namaList + ' · ' + o.jumlah + ' ' + o.jenis) : (o.item || 'Pesanan')));
+                head.appendChild(l);
+                head.appendChild(el('span', 'flex-shrink-0 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200', 'Selesai'));
+                c.appendChild(head);
+
+                // 3 Kotak Ringkasan: Total Harga, Potongan 20%, Bersih 80%
+                const summary = el('div', 'grid grid-cols-3 gap-2.5 text-center');
+
+                const boxTotal = el('div', 'p-3 rounded-xl bg-slate-50 border border-slate-200');
+                boxTotal.appendChild(el('p', 'text-[10px] font-bold uppercase tracking-wider text-slate-500', 'Total Harga'));
+                boxTotal.appendChild(el('p', 'text-sm sm:text-base font-extrabold text-slate-900 mt-1', fmtRp(res.totalHarga)));
+                summary.appendChild(boxTotal);
+
+                const boxFee = el('div', 'p-3 rounded-xl bg-red-50 border border-red-200');
+                boxFee.appendChild(el('p', 'text-[10px] font-bold uppercase tracking-wider text-red-600', 'Potongan 20%'));
+                boxFee.appendChild(el('p', 'text-sm sm:text-base font-extrabold text-red-600 mt-1', '- ' + fmtRp(res.feeAdmin)));
+                summary.appendChild(boxFee);
+
+                const boxNet = el('div', 'p-3 rounded-xl bg-blue-50 border border-blue-200');
+                boxNet.appendChild(el('p', 'text-[10px] font-bold uppercase tracking-wider text-blue-700', 'Bersih 80%'));
+                boxNet.appendChild(el('p', 'text-sm sm:text-base font-extrabold text-blue-700 mt-1', fmtRp(res.poolWorker)));
+                summary.appendChild(boxNet);
+
+                c.appendChild(summary);
+
+                // Rincian Pembagian per Worker
+                const splitWrap = el('div', 'p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5');
+                splitWrap.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-slate-600', 'Pembagian Hasil Worker (dari ' + fmtRp(res.poolWorker) + ')'));
+
+                if (!res.shares.length) {
+                    splitWrap.appendChild(el('p', 'text-xs text-slate-400', 'Belum ada worker pada job ini.'));
+                } else {
+                    res.shares.forEach(s => {
+                        const rowEl = el('div', 'flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-200');
+                        const left = el('div', 'min-w-0');
+                        left.appendChild(el('p', 'text-sm font-bold text-slate-900 truncate', s.nama));
+                        const pctText = s.totalUnits > 0 ? s.percent.toFixed(1).replace(/\.0$/, '') + '%' : '0%';
+                        left.appendChild(el('p', 'text-[11px] text-slate-500 mt-0.5', `${s.label} (${s.count}/${s.totalUnits} ${s.unitName} · ${pctText})`));
+                        rowEl.appendChild(left);
+
+                        const right = el('div', 'text-right shrink-0');
+                        right.appendChild(el('p', 'text-sm sm:text-base font-extrabold text-emerald-600', fmtRp(s.amount)));
+                        rowEl.appendChild(right);
+
+                        splitWrap.appendChild(rowEl);
+                    });
+                }
+
+                c.appendChild(splitWrap);
+                return { card: c, res };
+            }
+
+            onChange = () => {
+                const app = $('app');
+                app.innerHTML = '';
+                banner(app);
+
+                const headWrap = el('div', 'space-y-3');
+                const navRow = el('div', 'flex flex-wrap items-center gap-2');
+                const backHome = el('a', 'inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm transition', '← Beranda');
+                backHome.href = 'index.html';
+                navRow.appendChild(backHome);
+
+                const backDone = el('a', 'inline-flex items-center gap-2 text-xs font-semibold text-blue-600 hover:bg-blue-50 bg-white px-4 py-2 rounded-xl border border-blue-200 shadow-sm transition', '← Job Selesai');
+                backDone.href = 'selesai.html';
+                navRow.appendChild(backDone);
+
+                if (targetCode) {
+                    const showAll = el('a', 'inline-flex items-center gap-2 text-xs font-semibold text-slate-600 hover:text-blue-600 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm transition', 'Lihat Semua Job');
+                    showAll.href = 'gaji.html';
+                    navRow.appendChild(showAll);
+                }
+                headWrap.appendChild(navRow);
+
+                const titleCard = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm px-5 py-4');
+                titleCard.appendChild(el('h2', 'text-lg sm:text-xl font-bold text-slate-900', 'Kalkulator Gaji'));
+                titleCard.appendChild(el('p', 'text-xs text-slate-500 mt-0.5', targetCode
+                    ? ('Rincian pembagian hasil untuk job ' + targetCode + ' (potongan 20%, worker 80%).')
+                    : 'Rincian pembagian hasil semua job selesai (potongan 20%, worker 80%).'));
+                headWrap.appendChild(titleCard);
+                app.appendChild(headWrap);
+
+                if (!loaded) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Memuat data gaji...'));
+                    return;
+                }
+
+                const doneList = by('selesai');
+                const list = targetCode ? doneList.filter(o => o.code === targetCode) : doneList;
+
+                if (!list.length) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', targetCode ? 'Job tidak ditemukan di daftar Job Selesai.' : 'Belum ada job selesai untuk dihitung.'));
+                    return;
+                }
+
+                let grandTotal = 0, grandFee = 0, grandPool = 0;
+                const workerTotals = {};
+
+                list.forEach(o => {
+                    const { card, res } = buildJobCalcCard(o);
+                    app.appendChild(card);
+
+                    grandTotal += res.totalHarga;
+                    grandFee += res.feeAdmin;
+                    grandPool += res.poolWorker;
+                    res.shares.forEach(s => {
+                        const key = s.nama.trim();
+                        workerTotals[key] = (workerTotals[key] || 0) + s.amount;
+                    });
+                });
+
+                // Total Akumulasi per Worker (tampil jika lebih dari 1 job)
+                if (list.length > 1) {
+                    const agg = el('div', 'bg-white border-2 border-slate-900 rounded-2xl p-5 shadow-sm space-y-3');
+                    agg.appendChild(el('h3', 'text-sm font-bold uppercase tracking-wider text-slate-900 border-b border-slate-200 pb-2', 'Total Keseluruhan (' + list.length + ' Job Selesai)'));
+
+                    const sumGrid = el('div', 'grid grid-cols-3 gap-2 text-center');
+                    const g1 = el('div', 'p-2.5 rounded-xl bg-slate-50 border border-slate-200');
+                    g1.appendChild(el('p', 'text-[10px] font-bold text-slate-500', 'Omzet 100%'));
+                    g1.appendChild(el('p', 'text-sm font-extrabold text-slate-900 mt-0.5', fmtRp(grandTotal)));
+                    sumGrid.appendChild(g1);
+
+                    const g2 = el('div', 'p-2.5 rounded-xl bg-red-50 border border-red-200');
+                    g2.appendChild(el('p', 'text-[10px] font-bold text-red-600', 'Admin 20%'));
+                    g2.appendChild(el('p', 'text-sm font-extrabold text-red-600 mt-0.5', fmtRp(grandFee)));
+                    sumGrid.appendChild(g2);
+
+                    const g3 = el('div', 'p-2.5 rounded-xl bg-blue-50 border border-blue-200');
+                    g3.appendChild(el('p', 'text-[10px] font-bold text-blue-700', 'Worker 80%'));
+                    g3.appendChild(el('p', 'text-sm font-extrabold text-blue-700 mt-0.5', fmtRp(grandPool)));
+                    sumGrid.appendChild(g3);
+                    agg.appendChild(sumGrid);
+
+                    const wAgg = el('div', 'space-y-1.5 pt-1');
+                    wAgg.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-slate-500', 'Total Gaji per Worker'));
+                    Object.keys(workerTotals).forEach(name => {
+                        const r = el('div', 'flex items-center justify-between px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs');
+                        r.appendChild(el('span', 'font-bold text-slate-800', name));
+                        r.appendChild(el('span', 'font-extrabold text-emerald-600', fmtRp(workerTotals[name])));
+                        wAgg.appendChild(r);
+                    });
+                    agg.appendChild(wAgg);
+                    app.appendChild(agg);
+                }
+            };
+
+            onChange();
+        }
+
+        renderGajiPage();
+    </script>
 </body>
 </html>

@@ -5,13 +5,88 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Job Selesai - Trafalgar Store</title>
     <script src="https://cdn.tailwindcss.com/3.4.17"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }</style>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #f4f7ff 0%, #ffffff 50%, #eef2ff 100%);
+            min-height: 100vh;
+        }
+    </style>
 </head>
 <body class="text-slate-800 antialiased">
     <script src="core.js"></script>
-    <script>pageList('selesai')</script>
+    <script>
+        function renderSelesaiPage() {
+            shell();
+            const m = MENU.find(x => x.id === 'selesai');
+
+            function renderSelesaiCard(o) {
+                const c = el('div', 'bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4');
+
+                // Header Kartu
+                const head = el('div', 'flex items-start justify-between gap-2 pb-3 border-b border-slate-100');
+                const l = el('div', 'min-w-0');
+                l.appendChild(el('p', 'text-base font-extrabold tracking-wider text-blue-600', o.code));
+                l.appendChild(el('p', 'text-[11px] text-slate-400 mt-0.5', new Date(o.createdAt).toLocaleString('id-ID')));
+                head.appendChild(l);
+                head.appendChild(el('span', 'flex-shrink-0 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200', 'Selesai'));
+                c.appendChild(head);
+
+                // Detail Pesanan
+                c.appendChild(detailBox(o));
+
+                // Worker yang mengambil
+                const wb = workersBox(o);
+                if (wb) c.appendChild(wb);
+
+                // Tombol Aksi: Jumlahkan Hasil
+                const actions = el('div', 'pt-1');
+
+                const calcBtn = el('a', 'flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center shadow-sm transition');
+                calcBtn.href = 'gaji.html?kode=' + encodeURIComponent(o.code);
+                calcBtn.innerHTML = '<i class="fa-solid fa-calculator"></i><span>Jumlahkan Hasil</span>';
+                actions.appendChild(calcBtn);
+
+                c.appendChild(actions);
+                return c;
+            }
+
+            onChange = () => {
+                const app = $('app');
+                app.innerHTML = '';
+                banner(app);
+
+                const headWrap = pageHead(m.title, m.desc);
+                app.appendChild(headWrap);
+
+                if (!loaded) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Memuat pesanan...'));
+                    return;
+                }
+
+                const list = by(m.status);
+                if (!list.length) {
+                    app.appendChild(el('p', 'text-center text-xs text-slate-400 py-10 bg-white rounded-2xl border border-slate-200', 'Belum ada job yang selesai.'));
+                    return;
+                }
+
+                // Tombol ringkas untuk menjumlahkan semua job selesai sekaligus
+                const allBtn = el('a', 'flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-white hover:bg-blue-50 text-blue-700 border-2 border-blue-200 font-bold text-xs shadow-sm transition');
+                allBtn.href = 'gaji.html';
+                allBtn.innerHTML = `<i class="fa-solid fa-calculator"></i><span>Jumlahkan Semua Hasil (${list.length} Job Selesai)</span>`;
+                app.appendChild(allBtn);
+
+                list.forEach(o => app.appendChild(renderSelesaiCard(o)));
+            };
+
+            onChange();
+        }
+
+        renderSelesaiPage();
+    </script>
 </body>
 </html>
