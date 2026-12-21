@@ -7,9 +7,9 @@ const firebaseConfig = {
     messagingSenderId: "862497364314",
     appId: "1:862497364314:web:bc82a715469990a5b17b63"
 };
-
-// >>>>>> UBAH SANDI ACC DI SINI <<<<<<
-const ACC_PASSWORD = 'riuriu';
+// >>>>>> UBAH SANDI DI SINI <<<<<<
+const ACC_PASSWORD = 'riuriu';   // Sandi ACC (bisa Owner & Kasir)
+const CALC_PASSWORD = 'riuriu';  // Sandi Kalkulator (khusus Owner, silakan ganti)
 // =======================================================
 
 const $ = (id) => document.getElementById(id);
@@ -75,8 +75,10 @@ function toast(msg) {
 }
 
 let pwCallback = null;
-function askPw(cb) {
+let pwTarget = ACC_PASSWORD;
+function askPw(cb, targetPw = ACC_PASSWORD) {
     pwCallback = cb;
+    pwTarget = targetPw;
     $('pw-input').value = '';
     $('pw-err').classList.add('hidden');
     const m = $('pw-modal');
@@ -84,6 +86,7 @@ function askPw(cb) {
     m.classList.add('flex');
     $('pw-input').focus();
 }
+const askCalcPw = (cb) => askPw(cb, CALC_PASSWORD);
 function closePw() {
     const m = $('pw-modal');
     m.classList.add('hidden');
@@ -91,7 +94,7 @@ function closePw() {
     pwCallback = null;
 }
 function submitPw() {
-    if ($('pw-input').value === ACC_PASSWORD) {
+    if ($('pw-input').value === pwTarget) {
         const cb = pwCallback;
         closePw();
         if (cb) cb();
@@ -368,10 +371,10 @@ function pageAmbil() {
         if (isJaseb(o)) {
             statEls = {};
             const stats = el('div', 'grid grid-cols-3 gap-2.5 text-center');
-            [['total', 'Total slot', 'text-slate-900'], ['filled', 'Slot terisi', 'text-amber-600'], ['free', 'Slot tersedia', 'text-emerald-600']].forEach(([k, label, c2]) => {
+            [['jenis', o.jenis || 'LPM', 'text-slate-900'], ['total', 'Slot tersedia', 'text-blue-600'], ['free', 'Slot tersisa', 'text-emerald-600']].forEach(([k, label, c2]) => {
                 const b = el('div', 'p-3 rounded-xl bg-slate-50 border border-slate-200');
                 b.appendChild(el('p', 'text-[11px] font-semibold text-slate-500', label));
-                statEls[k] = el('p', 'text-xl font-extrabold mt-0.5 ' + c2, '0');
+                statEls[k] = el('p', 'text-xl font-extrabold mt-0.5 ' + c2, k === 'jenis' ? (o.jumlah || 0) : '0');
                 b.appendChild(statEls[k]);
                 stats.appendChild(b);
             });
@@ -422,12 +425,18 @@ function pageAmbil() {
         (o.workers || []).forEach(w => (w.hari || []).forEach(d => { taken[d] = w.nama; }));
         picked.forEach(d => { if (taken[d]) picked.delete(d); });
         const total = totalOf(o), filled = Object.keys(taken).length;
+        statEls.jenis.textContent = o.jumlah || 0;
         statEls.total.textContent = total;
-        statEls.filled.textContent = filled;
         statEls.free.textContent = total - filled;
         chipBox.innerHTML = '';
         for (let d = 1; d <= total; d++) {
-            if (taken[d]) { chipBox.appendChild(el('div', 'px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-400', 'Hari ' + d + ' · ' + taken[d])); continue; }
+            if (taken[d]) {
+                const locked = el('button', 'px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-400 cursor-not-allowed opacity-75', 'Hari ' + d + ' · ' + taken[d]);
+                locked.type = 'button';
+                locked.disabled = true;
+                chipBox.appendChild(locked);
+                continue;
+            }
             const on = picked.has(d);
             chipBox.appendChild(btn('px-3.5 py-2 rounded-xl text-[11px] font-bold border transition ' + (on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50'), 'Hari ' + d, () => {
                 on ? picked.delete(d) : picked.add(d);

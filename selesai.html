@@ -43,12 +43,14 @@
                 const wb = workersBox(o);
                 if (wb) c.appendChild(wb);
 
-                // Tombol Aksi: Jumlahkan Hasil
+                // Tombol Aksi: Ganti Chat Pelanggan (WA) menjadi Jumlahkan Hasil (dilindungi sandi kalkulator)
                 const actions = el('div', 'pt-1');
-
-                const calcBtn = el('a', 'flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center shadow-sm transition');
-                calcBtn.href = 'gaji.html?kode=' + encodeURIComponent(o.code);
-                calcBtn.innerHTML = '<i class="fa-solid fa-calculator"></i><span>Jumlahkan Hasil</span>';
+                const calcBtn = btn(
+                    'flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold text-center shadow-sm transition',
+                    '',
+                    () => askCalcPw(() => { location.href = 'gaji.html?kode=' + encodeURIComponent(o.code); })
+                );
+                calcBtn.innerHTML = '<i class="fa-solid fa-lock"></i><span>Jumlahkan Hasil</span>';
                 actions.appendChild(calcBtn);
 
                 c.appendChild(actions);
@@ -74,10 +76,13 @@
                     return;
                 }
 
-                // Tombol ringkas untuk menjumlahkan semua job selesai sekaligus
-                const allBtn = el('a', 'flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-white hover:bg-blue-50 text-blue-700 border-2 border-blue-200 font-bold text-xs shadow-sm transition');
-                allBtn.href = 'gaji.html';
-                allBtn.innerHTML = `<i class="fa-solid fa-calculator"></i><span>Jumlahkan Semua Hasil (${list.length} Job Selesai)</span>`;
+                // Tombol ringkas untuk menjumlahkan semua job selesai sekaligus (dilindungi sandi kalkulator)
+                const allBtn = btn(
+                    'flex items-center justify-center gap-2 w-full py-3 px-4 rounded-2xl bg-white hover:bg-blue-50 text-blue-700 border-2 border-blue-200 font-bold text-xs shadow-sm transition',
+                    '',
+                    () => askCalcPw(() => { location.href = 'gaji.html'; })
+                );
+                allBtn.innerHTML = `<i class="fa-solid fa-lock"></i><span>Jumlahkan Semua Hasil (${list.length} Job Selesai)</span>`;
                 app.appendChild(allBtn);
 
                 list.forEach(o => app.appendChild(renderSelesaiCard(o)));
