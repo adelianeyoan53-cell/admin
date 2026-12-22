@@ -21,8 +21,10 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 // Jaseb: 1 slot = 1 hari (semua sesi di hari itu ikut). Pesanan lain: hitungan pcs.
 const isJaseb = (o) => o.section === 'Jaseb';
 const totalOf = (o) => isJaseb(o) ? (Number(o.hari) || 1) : (Number(o.qty) || 1);
-const takenDays = (o) => { const s = new Set(); (o.workers || []).forEach(w => (w.hari || []).forEach(d => s.add(d))); return s; };
-const takenOf = (o) => isJaseb(o) ? takenDays(o).size : (o.workers || []).reduce((a, w) => a + (Number(w.jumlah) || 0), 0);
+const dayTaken = (o, d) => (o.workers || []).reduce((a, w) => a + ((w.hari || []).includes(d) ? (Number(w.jumlah) || Number(o.jumlah) || 0) : 0), 0);
+const daySisa = (o, d) => Math.max(0, (Number(o.jumlah) || 0) - dayTaken(o, d));
+const fullDays = (o) => Array.from({ length: totalOf(o) }, (_, i) => i + 1).filter(d => daySisa(o, d) === 0).length;
+const takenOf = (o) => isJaseb(o) ? fullDays(o) : (o.workers || []).reduce((a, w) => a + (Number(w.jumlah) || 0), 0);
 const sisaOf = (o) => Math.max(0, totalOf(o) - takenOf(o));
 const sisaLabel = (o) => (isJaseb(o) ? 'Slot tersedia ' : 'Sisa ') + sisaOf(o) + '/' + totalOf(o) + (isJaseb(o) ? '' : ' pcs');
 
@@ -122,7 +124,7 @@ function deleteJob(code) {
 }
 
 // pick: array nomor hari (Jaseb) atau angka jumlah (pesanan lain)
-function takeJob(code, nama, pick) {
+function takeJob(code, nama, pick, jumlah) {
     const ref = db.collection('orders').doc(code);
     return db.runTransaction(async tx => {
         const snap = await tx.get(ref);
@@ -131,9 +133,9 @@ function takeJob(code, nama, pick) {
         if (o.status !== 'kosong') throw new Error('Job ini sudah tidak tersedia.');
         const w = { nama, at: new Date().toISOString() };
         if (isJaseb(o)) {
-            const taken = takenDays(o);
-            if (pick.some(d => taken.has(d))) throw new Error('Ada slot yang baru saja diambil orang lain. Pilih ulang.');
+            if (pick.some(d => daySisa(o, d) < jumlah)) throw new Error('Sisa slot baru saja berubah. Cek lagi jumlahnya.');
             w.hari = pick;
+            w.jumlah = jumlah;
         } else {
             const sisa = sisaOf(o);
             if (pick > sisa) throw new Error('Jumlah melebihi sisa (' + sisa + ').');
@@ -178,7 +180,7 @@ function workersBox(o) {
     if (!ws.length) return null;
     const box = el('div', 'p-3.5 rounded-xl bg-blue-50/70 border border-blue-100 space-y-1.5');
     box.appendChild(el('p', 'text-[11px] font-bold uppercase tracking-wider text-blue-700', 'Worker yang mengambil'));
-    ws.forEach(w => box.appendChild(row(w.nama, w.hari ? 'Hari ' + w.hari.join(', ') : w.jumlah + ' pcs')));
+    ws.forEach(w => box.appendChild(row(w.nama, w.hari ? (w.jumlah ? w.jumlah + ' ' + o.jenis + ' · ' : '') + 'Hari ' + w.hari.join(', ') : w.jumlah + ' pcs')));
     return box;
 }
 function waLink(wa) {

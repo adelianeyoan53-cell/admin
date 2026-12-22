@@ -142,9 +142,9 @@
                         if (isJaseb(cur)) {
                             if (!picked.size) return fail('Pilih minimal 1 hari.');
                             const lpmPick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
-                            const maxLpm = Number(cur.jumlah) || 0; // batas per hari
+                            const maxLpm = Math.min(...Array.from(picked).map(d => daySisa(cur, d))); // sisa terkecil dari hari terpilih
                             if (lpmPick < 1) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' minimal 1.');
-                            if (lpmPick > maxLpm) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' maksimal ' + maxLpm + ' per hari.');
+                            if (lpmPick > maxLpm) return fail('Jumlah ' + (cur.jenis || 'LPM') + ' maksimal ' + maxLpm + ' (sisa slot di hari terpilih).');
                             pick = Array.from(picked).sort((x, y) => x - y);
                         } else {
                             pick = /^\d+$/.test(jum.value.trim()) ? parseInt(jum.value, 10) : 0;
@@ -153,20 +153,7 @@
                         }
                         b.disabled = true;
                         const lpmAmount = isJaseb(cur) ? parseInt(jum.value, 10) : pick;
-                        takeJob(code, n, pick).then(toProses => {
-                            if (isJaseb(cur)) {
-                                // Simpan jumlah LPM ke data worker terbaru tanpa mengubah core.js
-                                const ref = db.collection('orders').doc(code);
-                                ref.get().then(snap => {
-                                    if (!snap.exists) return;
-                                    const data = snap.data();
-                                    const ws = (data.workers || []).slice();
-                                    if (ws.length > 0) {
-                                        ws[ws.length - 1].jumlah = lpmAmount;
-                                        ref.update({ workers: ws });
-                                    }
-                                });
-                            }
+                        takeJob(code, n, pick, lpmAmount).then(toProses => {
                             toast('Berhasil diambil');
                             nama.value = '';
                             picked.clear();
@@ -219,24 +206,22 @@
                     sisaEl.textContent = 'Jumlah yang diambil (sisa ' + sisaOf(o) + ' dari ' + totalOf(o) + ' pcs)';
                     return;
                 }
-                const taken = {};
-                (o.workers || []).forEach(w => (w.hari || []).forEach(d => { taken[d] = w.nama; }));
-                picked.forEach(d => { if (taken[d]) picked.delete(d); });
                 const totalDays = totalOf(o);
                 const totalLpm = Number(o.jumlah) || 0;
-                let daysLeft = 0;
-                for (let d = 1; d <= totalDays; d++) if (!taken[d]) daysLeft++;
+                picked.forEach(d => { if (!daySisa(o, d)) picked.delete(d); });
+                let lpmLeft = 0;
+                for (let d = 1; d <= totalDays; d++) lpmLeft += daySisa(o, d);
 
                 statEls.jenis.textContent = totalLpm;            // jumlah asli yang dipesan
-                statEls.days.textContent = daysLeft;             // hari yang belum diambil
-                statEls.free.textContent = totalLpm * daysLeft;  // LPM x hari tersisa
+                statEls.days.textContent = sisaOf(o);            // hari yang belum penuh
+                statEls.free.textContent = lpmLeft;              // total sisa LPM semua hari
                 chipBox.innerHTML = '';
                 for (let d = 1; d <= totalDays; d++) {
-                    if (taken[d]) {
+                    if (!daySisa(o, d)) {
                         const locked = el(
                             'button',
                             'px-3.5 py-2 rounded-xl bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-400 cursor-not-allowed opacity-75',
-                            'Hari ' + d + ' · ' + taken[d]
+                            'Hari ' + d + ' · Penuh'
                         );
                         locked.type = 'button';
                         locked.disabled = true;
@@ -247,7 +232,7 @@
                     chipBox.appendChild(btn(
                         'px-3.5 py-2 rounded-xl text-[11px] font-bold border transition ' +
                         (on ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-emerald-700 border-emerald-300 hover:bg-emerald-50'),
-                        'Hari ' + d,
+                        'Hari ' + d + ' · sisa ' + daySisa(o, d),
                         () => {
                             on ? picked.delete(d) : picked.add(d);
                             if (chipBox._err) chipBox._err.classList.add('hidden');
