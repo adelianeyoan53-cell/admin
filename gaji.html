@@ -35,12 +35,15 @@
 
                 const units = ws.map(w => {
                     if (isJ) {
-                        const daysCount = Array.isArray(w.hari) ? w.hari.length : 0;
+                        const days = Array.isArray(w.hari) ? w.hari.length : 0;
+                        // data lama tanpa jumlah dianggap mengerjakan penuh
+                        const perDay = Number(w.jumlah) || Number(o.jumlah) || 0;
+                        const jenis = o.jenis || 'LPM';
                         return {
                             nama: w.nama || 'Tanpa Nama',
-                            count: daysCount,
-                            label: daysCount ? ('Hari ' + w.hari.join(', ')) : '0 hari',
-                            unitName: 'hari'
+                            count: perDay * days,
+                            label: days ? (perDay + ' ' + jenis + ' · Hari ' + w.hari.join(', ')) : '0 hari',
+                            unitName: jenis
                         };
                     } else {
                         const qtyCount = Number(w.jumlah) || 0;

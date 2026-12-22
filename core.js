@@ -163,6 +163,7 @@ function detailBox(o) {
         r.push(['Nama list', o.namaList], ['Jumlah grup', o.jumlah + ' grup (' + o.jenis + ')'], ['Durasi', o.hari + ' hari × ' + o.sesi + ' sesi']);
         (o.sesiTimes || []).forEach((t, i) => r.push(['Sesi ' + (i + 1), dot(t.start) + ' - ' + dot(t.end) + (t.inrush ? ' (Inrush)' : '')]));
         r.push(['Add-on', (o.addons && o.addons.length) ? o.addons.join(', ') : 'Tidak ada']);
+        if (o.screenshoot) r.push(['Screenshoot', o.screenshoot]);
     } else {
         r.push(['Item', o.item], ['Jumlah', (o.qty || 1) + 'x'], ['Nama', o.nama]);
         if (o.ukuran) r.push(['Ukuran', o.ukuran]);
