@@ -8,8 +8,8 @@ const firebaseConfig = {
     appId: "1:862497364314:web:bc82a715469990a5b17b63"
 };
 // >>>>>> UBAH SANDI DI SINI <<<<<<
-const ACC_PASSWORD = 'xx';   // Sandi ACC (bisa Owner & Kasir)
-const CALC_PASSWORD = 'xx';  // Sandi Kalkulator (khusus Owner, silakan ganti)
+const ACC_PASSWORD = 'cantalethis';   // Sandi ACC (bisa Owner & Kasir)
+const CALC_PASSWORD = 'ariu';  // Sandi Kalkulator (khusus Owner, silakan ganti)
 // =======================================================
 
 const $ = (id) => document.getElementById(id);
