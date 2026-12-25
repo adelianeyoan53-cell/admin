@@ -8,8 +8,8 @@ const firebaseConfig = {
     appId: "1:862497364314:web:bc82a715469990a5b17b63"
 };
 // >>>>>> UBAH SANDI DI SINI <<<<<<
-const ACC_PASSWORD = 'cantakethis';   // Sandi ACC (bisa Owner & Kasir)
-const CALC_PASSWORD = 'riuriu';  // Sandi Kalkulator (khusus Owner, silakan ganti)
+const ACC_PASSWORD = 'xx';   // Sandi ACC (bisa Owner & Kasir)
+const CALC_PASSWORD = 'xx';  // Sandi Kalkulator (khusus Owner, silakan ganti)
 // =======================================================
 
 const $ = (id) => document.getElementById(id);
@@ -151,14 +151,23 @@ function takeJob(code, nama, pick, jumlah) {
 
 // ---------- komponen tampilan (DESAIN SIMPLE & BERSIH) ----------
 function row(k, v) {
-    const r = el('div', 'flex justify-between gap-3 py-0.5');
-    r.appendChild(el('span', 'text-slate-500 text-xs', k));
-    r.appendChild(el('span', 'font-semibold text-slate-800 text-xs text-right break-words min-w-0', String(v)));
+    const r = el('div', 'flex justify-between items-start gap-3 py-0.5');
+    r.appendChild(el('span', 'text-slate-500 text-xs flex-shrink-0', k));
+    r.appendChild(el('span', 'font-semibold text-slate-800 text-xs text-right break-words whitespace-pre-wrap min-w-0', String(v)));
     return r;
 }
+
 function detailBox(o) {
     const box = el('div', 'p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1.5');
     const r = [];
+    const shown = new Set([
+        'code', 'status', 'createdAt', 'approvedAt', 'doneAt', 'trashedAt',
+        'workers', 'section', 'wa', 'total', 'approx',
+        'namaList', 'jumlah', 'jenis', 'hari', 'sesi', 'sesiTimes', 'addons', 'screenshoot',
+        'item', 'qty', 'nama', 'ukuran', 'muse', 'museList', 'muses', 'tambahanMuse',
+        'theme', 'warna', 'waktu', 'detail', 'detailLainnya', 'catatan', 'note'
+    ]);
+
     if (isJaseb(o)) {
         r.push(['Nama list', o.namaList], ['Jumlah grup', o.jumlah + ' grup (' + o.jenis + ')'], ['Durasi', o.hari + ' hari × ' + o.sesi + ' sesi']);
         (o.sesiTimes || []).forEach((t, i) => r.push(['Sesi ' + (i + 1), dot(t.start) + ' - ' + dot(t.end) + (t.inrush ? ' (Inrush)' : '')]));
@@ -167,15 +176,48 @@ function detailBox(o) {
     } else {
         r.push(['Item', o.item], ['Jumlah', (o.qty || 1) + 'x'], ['Nama', o.nama]);
         if (o.ukuran) r.push(['Ukuran', o.ukuran]);
+
+        // Tampilkan Muse & Name (lengkap) baik berupa array maupun string
+        const museVal = o.museList || o.muses || o.muse;
+        if (museVal) {
+            const museText = Array.isArray(museVal)
+                ? museVal.filter(Boolean).map((m, i) => '#' + (i + 1) + ' ' + m).join('\n')
+                : String(museVal);
+            if (museText.trim()) r.push(['Muse & Name', museText]);
+        }
+        if (o.tambahanMuse) r.push(['Tambahan Muse', o.tambahanMuse]);
+
         if (o.theme) r.push(['Theme', o.theme]);
         if (o.warna) r.push(['Warna', o.warna]);
         if (o.waktu) r.push(['Waktu', o.waktu]);
-        if (o.note) r.push(['Catatan', o.note]);
+
+        // Tampilkan Detail lainnya / Catatan
+        const detailVal = o.detailLainnya || o.detail || o.catatan || o.note;
+        if (detailVal) r.push(['Detail lainnya', detailVal]);
     }
+
+    // Tampilkan SEMUA field tambahan lainnya yang mungkin dikirim dari form orderdua.html
+    Object.keys(o).forEach(k => {
+        if (shown.has(k)) return;
+        const v = o[k];
+        if (v === null || v === undefined || v === '') return;
+        const label = k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^./, s => s.toUpperCase());
+        if (Array.isArray(v)) {
+            const filtered = v.filter(x => x !== null && x !== undefined && String(x).trim() !== '');
+            if (filtered.length) r.push([label, filtered.map((x, i) => '#' + (i + 1) + ' ' + (typeof x === 'object' ? JSON.stringify(x) : x)).join('\n')]);
+        } else if (typeof v === 'object') {
+            const entries = Object.entries(v).filter(([_, val]) => val !== null && val !== '');
+            if (entries.length) r.push([label, entries.map(([ek, ev]) => ek + ': ' + ev).join('\n')]);
+        } else {
+            r.push([label, v]);
+        }
+    });
+
     r.push(['WhatsApp', o.wa], ['Total', fmtRp(o.total) + (o.approx ? '+' : '')]);
     r.forEach(([k, v]) => box.appendChild(row(k, v)));
     return box;
 }
+
 function workersBox(o) {
     const ws = o.workers || [];
     if (!ws.length) return null;
